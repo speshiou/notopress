@@ -296,6 +296,8 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
       thumbnailSizes,
       assetFiles,
       sourceDirectory,
+      sourceRoot,
+      preferredLocale,
       resolveImageAlias,
       publicFiles,
       responsiveImageWidths,
@@ -310,6 +312,8 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
       thumbnailSizes: readonly number[];
       assetFiles?: readonly string[];
       sourceDirectory?: string;
+      sourceRoot?: string;
+      preferredLocale?: string;
       resolveImageAlias?: ResolveImageAlias;
       publicFiles?: readonly string[];
       responsiveImageWidths?: Readonly<Record<string, readonly number[]>>;
@@ -319,8 +323,8 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
       assetUrlConfig?: AssetUrlConfig;
     }): Promise<string> {
       const availableFiles = assetFiles || publicFiles;
-      let preprocessed = preprocessWikilinks(markdown, availableFiles || [], noteReferences);
-      preprocessed = availableFiles ? resolveMarkdownImagePaths({ markdown: preprocessed, availableFiles, sourceDirectory, resolveImageAlias }) : preprocessed;
+      let preprocessed = preprocessWikilinks(markdown, availableFiles || [], noteReferences, preferredLocale);
+      preprocessed = availableFiles ? resolveMarkdownImagePaths({ markdown: preprocessed, availableFiles, sourceDirectory, sourceRoot, resolveImageAlias }) : preprocessed;
       preprocessed = ensureImageBlockSeparation(preprocessed);
       return deps.processMarkdown({
         markdown: preprocessed,
@@ -338,11 +342,12 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
 export function preprocessWikilinks(
   markdown: string,
   availableFiles: readonly string[],
-  noteReferences: readonly NoteReference[] = []
+  noteReferences: readonly NoteReference[] = [],
+  preferredLocale?: string
 ): string {
   let preprocessed = markdown;
   for (let pass = 0; pass < 10; pass += 1) {
-    const next = preprocessWikilinksOnce(preprocessed, availableFiles, noteReferences);
+    const next = preprocessWikilinksOnce(preprocessed, availableFiles, noteReferences, preferredLocale);
     if (next === preprocessed) {
       return next;
     }
@@ -354,9 +359,10 @@ export function preprocessWikilinks(
 function preprocessWikilinksOnce(
   markdown: string,
   availableFiles: readonly string[],
-  noteReferences: readonly NoteReference[]
+  noteReferences: readonly NoteReference[],
+  preferredLocale?: string
 ): string {
-  const noteResolver = createNoteReferenceResolver({ notes: noteReferences });
+  const noteResolver = createNoteReferenceResolver({ notes: noteReferences, preferredLocale });
   const embedRegex = /!\[\[([^\]]+)\]\]/g;
   const linkRegex = /(^|[^!])\[\[([^\]]+)\]\]/g;
 

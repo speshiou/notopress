@@ -16,6 +16,11 @@ import {
   hyphenateSlug,
   applyRewrites,
 } from '../../../src/lib/rewrites';
+import {
+  DEFAULT_CONTENT_ROOT,
+  findLocaleEntry,
+  prefixLocalePublicSlug,
+} from '../../../src/lib/locales';
 import { collectNoteReferencesForLocalMarkdown, collectPrivateNoteIncludes } from '../../core/content/note-includes';
 import { createRawBlockConverter } from './raw-blocks';
 import { validateImportedMarkdown } from './import-validation';
@@ -34,6 +39,7 @@ import {
 import {
   computeWordPressPayloadHash,
   createWordPressPublishPayload,
+  type WordPressLocalePayload,
 } from './publish-payload';
 import { collectLocalImageInputs, computeWordPressPublicationInputHash } from './publication-input';
 import { scanContentAssetFiles, scanPublicFiles } from '../../core/files';
@@ -146,15 +152,88 @@ function getWordPressRestResource({
 
 function buildWordPressNoteReferenceInputs({
   contentSnapshot,
+  site,
 }: {
   contentSnapshot: ContentSnapshot;
+  site: Site;
 }): NoteReferenceInput[] {
-  return contentSnapshot.documents.map((document) => ({
-    fullSlug: document.sourceSlug,
-    title: document.title,
-    publicSlug: document.leafSlug,
-    shadowed: false,
-  }));
+  return contentSnapshot.documents.map((document) => {
+    const isNonDefaultLocale = Boolean(
+      site.locales && document.locale && document.locale !== site.locales.default
+    );
+    const urlPrefix = isNonDefaultLocale
+      ? (document.urlPrefix ?? document.locale?.toLowerCase() ?? '')
+      : '';
+    return {
+      fullSlug: document.sourceSlug,
+      title: document.title,
+      publicSlug: prefixLocalePublicSlug({ publicSlug: document.leafSlug, urlPrefix }),
+      ...(document.locale ? { locale: document.locale } : {}),
+      shadowed: false,
+    };
+  });
+}
+
+function resolveWordPressDocumentTarget({
+  document,
+  site,
+  localeField,
+}: {
+  document: ContentSnapshotDocument;
+  site: Site;
+  localeField?: string;
+}): {
+  wordpressResource: WordPressRestResource;
+  wpPublicSlug: string;
+  wordpressSlug: string;
+  localePayload?: WordPressLocalePayload;
+} {
+  const wordpressResource = getWordPressRestResource({ frontmatter: document.frontmatter });
+  const wpPublicSlug = hyphenateSlug({ slug: document.leafSlug });
+  const isNonDefaultLocale = Boolean(
+    site.locales && document.locale && document.locale !== site.locales.default
+  );
+
+  if (isNonDefaultLocale) {
+    if (!localeField) {
+      throw new Error(
+        `Cannot publish non-default locale "${document.locale}" document "${document.sourceSlug}" to WordPress without "localeField" configured on the WordPress publisher.`
+      );
+    }
+    const urlPrefix = document.urlPrefix || document.locale!.toLowerCase();
+    return {
+      wordpressResource,
+      wpPublicSlug,
+      wordpressSlug: `${urlPrefix}_${wpPublicSlug}`,
+      localePayload: {
+        fieldName: localeField,
+        value: {
+          locale: document.locale!,
+          translation_key: document.translationKey || wpPublicSlug,
+          public_slug: wpPublicSlug,
+        },
+      },
+    };
+  }
+
+  const localePayload: WordPressLocalePayload | undefined =
+    localeField && site.locales && document.hasExplicitTranslationKey && document.locale && document.translationKey
+      ? {
+        fieldName: localeField,
+        value: {
+          locale: document.locale,
+          translation_key: document.translationKey,
+          public_slug: wpPublicSlug,
+        },
+      }
+      : undefined;
+
+  return {
+    wordpressResource,
+    wpPublicSlug,
+    wordpressSlug: wpPublicSlug,
+    localePayload,
+  };
 }
 
 async function collectLocalNoteReferences({
@@ -162,18 +241,21 @@ async function collectLocalNoteReferences({
   privateNoteReferences,
   contentSnapshot,
   markdown,
+  preferredLocale,
   readPrivateNote,
 }: {
   publicNoteReferences: readonly NoteReferenceInput[];
   privateNoteReferences: readonly NoteReferenceInput[];
   contentSnapshot: ContentSnapshot;
   markdown: string;
+  preferredLocale?: string;
   readPrivateNote?: (filePath: string) => Promise<string>;
 }) {
   return collectNoteReferencesForLocalMarkdown({
     publicNoteReferences,
     privateNoteReferences,
     markdown,
+    preferredLocale,
     readPrivateNote,
     readPublicNote: async ({ fullSlug }) => {
       const document = findSnapshotDocument({ snapshot: contentSnapshot, sourceSlug: fullSlug });
@@ -262,7 +344,7 @@ export async function prepareWordPressPublication({
 
   const syncState = await loadSyncState({ vaultPath: site.vaultPath });
   const wordpressPublicationState = getWordPressPublicationStateFromObject(syncState);
-  const snapshot = contentSnapshot || await buildContentSnapshot({ vaultPath: site.vaultPath, allIndices });
+  const snapshot = contentSnapshot || await buildContentSnapshot({ vaultPath: site.vaultPath, allIndices, locales: site.locales });
 
   let assetFiles = rootIndex?.assetFiles || rootIndex?.publicFiles || [];
   let responsiveImageWidths = rootIndex?.responsiveImageWidths;
@@ -285,10 +367,31 @@ export async function prepareWordPressPublication({
     siteId: site.siteId, imageHost, availableFiles: assetFiles,
   });
 
+  const resolvedTargetsBySourceSlug = new Map<string, ReturnType<typeof resolveWordPressDocumentTarget>>();
+  const slugOwners = new Map<string, string>();
+  for (const document of snapshot.documents) {
+    const resolved = resolveWordPressDocumentTarget({
+      document,
+      site,
+      localeField: credentials.localeField,
+    });
+    const collisionKey = `${resolved.wordpressResource.restBase}:${resolved.wordpressSlug}`;
+    const existingOwner = slugOwners.get(collisionKey);
+    if (existingOwner && existingOwner !== document.sourceSlug) {
+      throw new Error(
+        `WordPress slug collision: "${existingOwner}" and "${document.sourceSlug}" both resolve to ${resolved.wordpressResource.restBase} slug "${resolved.wordpressSlug}". Configure "locales" with "localeField" or use distinct filenames.`
+      );
+    }
+    slugOwners.set(collisionKey, document.sourceSlug);
+    resolvedTargetsBySourceSlug.set(document.sourceSlug, resolved);
+  }
+
   const postsToPublish: {
     document: ContentSnapshotDocument;
     slug: string;
     wordpressSlug: string;
+    wordpressResource: WordPressRestResource;
+    localePayload?: WordPressLocalePayload;
     title: string;
     date: string;
     taxonomies: ContentSnapshotDocument['taxonomies'];
@@ -301,10 +404,13 @@ export async function prepareWordPressPublication({
       continue;
     }
 
+    const resolved = resolvedTargetsBySourceSlug.get(document.sourceSlug)!;
     postsToPublish.push({
       document,
       slug: document.sourceSlug,
-      wordpressSlug: document.leafSlug,
+      wordpressSlug: resolved.wordpressSlug,
+      wordpressResource: resolved.wordpressResource,
+      localePayload: resolved.localePayload,
       title: document.title,
       date: document.date,
       taxonomies: document.taxonomies,
@@ -333,7 +439,7 @@ export async function prepareWordPressPublication({
 
   console.log(`Found ${postsToPublish.length} post(s) to process.`);
 
-  const publicNoteReferences = buildWordPressNoteReferenceInputs({ contentSnapshot: snapshot });
+  const publicNoteReferences = buildWordPressNoteReferenceInputs({ contentSnapshot: snapshot, site });
   const sourceArtifacts: BuildArtifact[] = [];
   const preparedImageArtifacts = new Map<string, BuildArtifact>();
   const preparedImageSources = new Map<string, BuildArtifact>();
@@ -357,33 +463,42 @@ export async function prepareWordPressPublication({
     worker: async (post): Promise<LocallyPreparedWordPressOperation | null> => {
       try {
         const sourceHash = post.document.sourceHash;
-        const wordpressResource = getWordPressRestResource({ frontmatter: post.document.frontmatter });
+        const wordpressResource = post.wordpressResource;
         const noteReferences = await collectLocalNoteReferences({
           publicNoteReferences,
           privateNoteReferences,
           contentSnapshot: snapshot,
           markdown: post.document.markdown,
+          preferredLocale: post.document.locale,
           readPrivateNote: readNoteSource,
         });
         const images = prepareImages ? await prepareImages({ paths: collectLocalImageInputs({
-          markdown: post.document.markdown, assetFiles, sourceDirectory: post.document.directory,
-          resolveImageAlias, noteReferences,
+          markdown: post.document.markdown,
+          assetFiles,
+          sourceDirectory: post.document.directory,
+          sourceRoot: post.document.sourceRoot,
+          preferredLocale: post.document.locale,
+          resolveImageAlias,
+          noteReferences,
         }).map((image) => image.path) }) : undefined;
         for (const artifact of images?.generatedArtifacts || []) preparedImageArtifacts.set(artifact.path, artifact);
         for (const artifact of images?.sourceArtifacts || []) preparedImageSources.set(artifact.path, artifact);
         const postImageWidths = images?.responsiveImageWidths || responsiveImageWidths;
-        const wpSlug = hyphenateSlug({ slug: post.wordpressSlug });
+        const wpSlug = post.wordpressSlug;
         const publicationEntry = wordpressPublicationState[post.slug];
         const inputHash = computeWordPressPublicationInputHash({
           linkRules: site.linkRules,
           sourceHash,
           sourceDirectory: post.document.directory,
+          sourceRoot: post.document.sourceRoot,
+          preferredLocale: post.document.locale,
           resolveImageAlias,
           markdown: post.document.markdown,
           title: post.title,
           wordpressSlug: wpSlug,
           contentType: wordpressResource.contentType,
           taxonomies: post.document.taxonomies,
+          localePayload: post.localePayload,
           noteReferences,
           siteId: site.siteId,
           imageHost,
@@ -425,6 +540,8 @@ export async function prepareWordPressPublication({
           linkRules: site.linkRules,
           markdown: post.document.markdown,
           sourceDirectory: post.document.directory,
+          sourceRoot: post.document.sourceRoot,
+          preferredLocale: post.document.locale,
           resolveImageAlias,
           thumbnailSizes: sizes,
           assetFiles,
@@ -450,13 +567,18 @@ export async function prepareWordPressPublication({
           slug: wpSlug,
           status: 'publish' as const,
           taxonomies: wordpressResource.contentType === 'post' ? post.document.taxonomies : {},
+          ...(post.localePayload ? { localePayload: post.localePayload } : {}),
         };
         const resolveDistributionAssets = createDistributionAssetResolver({ siteId: site.siteId, imageHost,
           assetFiles, publicFiles: rootIndex?.publicFiles || [],
           generatedPaths: [...generatedArtifacts, ...(images?.generatedArtifacts || [])].map((artifact) => artifact.path),
           collectUrls: collectWordPressAssetUrls,
         });
-        const distributionAssets = resolveDistributionAssets({ html: intent.content, sourceDirectory: post.document.directory });
+        const distributionAssets = resolveDistributionAssets({
+          html: intent.content,
+          sourceDirectory: post.document.directory,
+          sourceRoot: post.document.sourceRoot,
+        });
         const payloadHash = computeWordPressPayloadHash({
           contentType: wordpressResource.contentType,
           intent,
@@ -769,7 +891,7 @@ export async function publishToWordPress(args: PublishToWordPressInput): Promise
   await applyPreparedPublication({ publication: preparedPublication, dryRun: args.dryRun });
 }
 
-interface WordPressPostResponse {
+  interface WordPressPostResponse {
   id: number;
   date: string;
   date_gmt?: string;
@@ -787,7 +909,14 @@ interface WordPressPostResponse {
   status: string;
   categories?: number[];
   tags?: number[];
+  [key: string]: unknown;
 }
+
+const WordPressLocaleResponseSchema = z.object({
+  locale: z.string().min(1),
+  translation_key: z.string().optional(),
+  public_slug: z.string().nullable().optional(),
+});
 
 const WordPressPostResponseSchema = z.object({
   id: z.number(),
@@ -807,7 +936,7 @@ const WordPressPostResponseSchema = z.object({
   status: z.string(),
   categories: z.array(z.number()).optional(),
   tags: z.array(z.number()).optional(),
-});
+}).passthrough();
 
 const WordPressPostResponseArraySchema = z.array(WordPressPostResponseSchema);
 
@@ -1233,10 +1362,31 @@ async function prepareAndImportWordPress({
 
   console.log(`✅ Found post: "${rawTitle}" (ID: wpPost ID: ${wpPost.id}, Slug: ${wpPost.slug})`);
 
+  const importedLocaleRaw = credentials.localeField ? wpPost[credentials.localeField] : undefined;
+  const importedLocaleParsed = importedLocaleRaw !== undefined
+    ? WordPressLocaleResponseSchema.safeParse(importedLocaleRaw)
+    : undefined;
+  const importedLocaleEntry = importedLocaleParsed?.success
+    ? findLocaleEntry({ locales: site.locales, code: importedLocaleParsed.data.locale })
+    : undefined;
+  const importSourceRoot = importedLocaleEntry && !importedLocaleEntry.isDefault
+    ? importedLocaleEntry.path
+    : DEFAULT_CONTENT_ROOT;
+  const importPublicSlug = importedLocaleParsed?.success && importedLocaleParsed.data.public_slug
+    ? importedLocaleParsed.data.public_slug
+    : wpPost.slug;
+  const importTranslationKey = importedLocaleParsed?.success && importedLocaleParsed.data.translation_key
+    && importedLocaleParsed.data.translation_key !== importPublicSlug
+    ? importedLocaleParsed.data.translation_key
+    : undefined;
+
   const importTarget = await createWordPressImportTargetResolver({
-    list: () => scanPublicFiles({ dir: path.join(site.vaultPath, 'content') }),
+    list: () => {
+      const scanRoot = path.join(site.vaultPath, importSourceRoot);
+      return existsSync(scanRoot) ? scanPublicFiles({ dir: scanRoot }) : Promise.resolve([]);
+    },
     exists: existsSync, join: path.join,
-  })({ site, slugOrId, wpSlug: wpPost.slug });
+  })({ site, slugOrId, wpSlug: importPublicSlug, sourceRoot: importSourceRoot });
   const statePath = path.join(site.vaultPath, SYNC_STATE_FILENAME);
   const previousStateHash = await storage.getHash(statePath);
   const previousArticleHash = await storage.getHash(importTarget.localPath);
@@ -1275,7 +1425,12 @@ async function prepareAndImportWordPress({
       isHosted: assetImporter.isHosted,
       resolve: ({ src }) => {
         const imagePath = assetImporter.resolve({ src });
-        return getImportedImageMarkdownPath({ imagePath, root: rootsByImagePath.get(imagePath) || 'content', canonicalSlug: importTarget.canonicalSlug });
+        return getImportedImageMarkdownPath({
+          imagePath,
+          root: rootsByImagePath.get(imagePath) || 'content',
+          canonicalSlug: importTarget.canonicalSlug,
+          sourceRoot: importSourceRoot,
+        });
       },
     }
   );
@@ -1335,6 +1490,7 @@ async function prepareAndImportWordPress({
     `title: "${decodedTitle.replace(/"/g, '\\"')}"`,
     `date: "${dateIso}"`,
     `updated: "${modifiedIso}"`,
+    ...(importTranslationKey ? [`translationKey: "${importTranslationKey.replace(/"/g, '\\"')}"`] : []),
     ...formatTaxonomyFrontmatterLines({ taxonomies: contentTaxonomies }),
     `---`,
     markdownBody,

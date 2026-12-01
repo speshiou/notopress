@@ -1,5 +1,7 @@
 import { INDEX_SLUG } from './constants';
+import type { SiteLocales } from '../domain/locales';
 import type { RewriteRule } from '../domain/rewrites';
+import { prefixLocalePublicSlug, splitLocaleSourceSlug } from './locales';
 
 export type { RewriteRule, RewriteRules } from '../domain/rewrites';
 
@@ -300,15 +302,28 @@ export function hasVaultRoutes({ routes }: { routes?: Record<string, string> }):
 export function buildRouteTable({
   fullSlugs,
   rules = [],
+  locales,
 }: {
   fullSlugs: readonly string[];
   rules?: readonly RewriteRule[];
+  locales?: SiteLocales;
 }): RouteTable {
-  const ranked = fullSlugs.map((fullSlug) => ({
-    fullSlug,
-    publicSlug: applyRewrites({ fullSlug, rules }),
-    ruleIndex: matchingRuleIndex({ fullSlug, rules }),
-  }));
+  const ranked = fullSlugs.map((fullSlug) => {
+    if (!locales) {
+      return {
+        fullSlug,
+        publicSlug: applyRewrites({ fullSlug, rules }),
+        ruleIndex: matchingRuleIndex({ fullSlug, rules }),
+      };
+    }
+    const { localeRelativeSlug, entry } = splitLocaleSourceSlug({ sourceSlug: fullSlug, locales });
+    const localePublicSlug = applyRewrites({ fullSlug: localeRelativeSlug, rules });
+    return {
+      fullSlug,
+      publicSlug: prefixLocalePublicSlug({ publicSlug: localePublicSlug, urlPrefix: entry?.urlPrefix ?? '' }),
+      ruleIndex: matchingRuleIndex({ fullSlug: localeRelativeSlug, rules }),
+    };
+  });
 
   ranked.sort((left, right) => {
     if (left.ruleIndex !== right.ruleIndex) {

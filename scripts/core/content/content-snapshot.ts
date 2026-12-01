@@ -3,18 +3,31 @@ import path from 'path';
 import matter from 'gray-matter';
 import { z } from 'zod';
 import type { ContentTaxonomies } from '../../../src/domain/content-metadata';
+import type { SiteLocales } from '../../../src/domain/locales';
 import type { VaultDirectoryIndex } from '../../../src/lib/vault';
 import { parseContentTaxonomies } from '../../../src/lib/content-metadata';
-import { composeFullSlug } from '../../../src/lib/rewrites';
+import {
+  DEFAULT_CONTENT_ROOT,
+  parseContentLocaleMetadata,
+  splitLocaleSourceSlug,
+} from '../../../src/lib/locales';
+import { composeFullSlug, splitFullSlug } from '../../../src/lib/rewrites';
 import { computeContentHash } from '../state/sync-state';
 
 const FrontmatterSchema = z.record(z.string(), z.unknown());
 
 export type ContentSnapshotDocument = {
   directory: string;
+  sourceRoot?: string;
+  localeRelativeDirectory?: string;
+  localeRelativeSlug?: string;
   sourceSlug: string;
   leafSlug: string;
   publicSlug: string;
+  locale?: string;
+  urlPrefix?: string;
+  translationKey?: string;
+  hasExplicitTranslationKey?: boolean;
   localPath: string;
   title: string;
   date: string;
@@ -61,16 +74,21 @@ export function createContentSnapshotBuilder(deps: ContentSnapshotDeps) {
   return async function buildContentSnapshot({
     vaultPath,
     allIndices,
+    locales,
   }: {
     vaultPath: string;
     allIndices: Map<string, VaultDirectoryIndex>;
+    locales?: SiteLocales;
   }): Promise<ContentSnapshot> {
     const documents: ContentSnapshotDocument[] = [];
 
     for (const [directory, directoryIndex] of allIndices.entries()) {
       for (const page of directoryIndex.pages) {
         const sourceSlug = composeFullSlug({ directory, slug: page.slug });
-        const localPath = deps.joinPath(vaultPath, 'content', directory, `${page.slug}.md`);
+        const { sourceRoot, localeRelativeSlug, entry } = splitLocaleSourceSlug({ sourceSlug, locales });
+        const effectiveRoot = page.sourceRoot || sourceRoot || DEFAULT_CONTENT_ROOT;
+        const { directory: localeRelativeDirectory } = splitFullSlug({ fullSlug: localeRelativeSlug });
+        const localPath = deps.joinPath(vaultPath, effectiveRoot, localeRelativeDirectory, `${page.slug}.md`);
         const rawSource = await deps.readFile(localPath, 'utf-8');
         const parsed = deps.parseMatter(rawSource);
         const frontmatterResult = FrontmatterSchema.safeParse(parsed.data);
@@ -78,11 +96,23 @@ export function createContentSnapshotBuilder(deps: ContentSnapshotDeps) {
           throw new Error(`Invalid frontmatter object in ${sourceSlug}.`);
         }
 
+        const localeMeta = parseContentLocaleMetadata({ frontmatter: frontmatterResult.data });
+        const locale = page.locale ?? entry?.code;
+        const urlPrefix = entry?.urlPrefix;
+        const translationKey = page.translationKey ?? localeMeta.translationKey;
+
         documents.push({
-          directory,
+          directory: localeRelativeDirectory,
+          sourceRoot: effectiveRoot,
+          localeRelativeDirectory,
+          localeRelativeSlug,
           sourceSlug,
           leafSlug: page.slug,
           publicSlug: page.publicSlug || sourceSlug,
+          ...(locale ? { locale } : {}),
+          ...(urlPrefix !== undefined ? { urlPrefix } : {}),
+          ...(translationKey ? { translationKey } : {}),
+          ...(localeMeta.translationKey ? { hasExplicitTranslationKey: true } : {}),
           localPath,
           title: page.title,
           date: page.date,

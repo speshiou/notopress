@@ -18,8 +18,21 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
     return {};
   }
 
-  const { metadata, matchedSlug } = result;
+  const { metadata, matchedSlug, translations, defaultLocale } = result;
   const publicSlug = metadata.publicSlug ?? toPublicSlug({ fullSlug: matchedSlug });
+  const languages: Record<string, string> | undefined = translations && Object.keys(translations).length >= 2
+    ? {
+      ...Object.fromEntries(
+        Object.entries(translations).map(([localeCode, localePublicSlug]) => [
+          localeCode,
+          getNoteHref({ publicSlug: localePublicSlug }),
+        ])
+      ),
+      'x-default': getNoteHref({
+        publicSlug: (defaultLocale && translations[defaultLocale]) || Object.values(translations)[0],
+      }),
+    }
+    : undefined;
 
   return {
     title: metadata.title,
@@ -38,6 +51,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
     },
     alternates: {
       canonical: getNoteHref({ publicSlug }),
+      ...(languages ? { languages } : {}),
     },
   };
 }

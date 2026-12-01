@@ -2,12 +2,24 @@ import { computeContentHash } from '../../core/state/sync-state';
 import type { ContentTaxonomies } from '../../../src/domain/content-metadata';
 import type { WordPressTaxonomyPayload } from './taxonomies';
 
+export type WordPressLocaleFieldValue = {
+  locale: string;
+  translation_key: string;
+  public_slug: string;
+};
+
+export type WordPressLocalePayload = {
+  fieldName: string;
+  value: WordPressLocaleFieldValue;
+};
+
 export type WordPressPublishIntent = {
   title: string;
   content: string;
   slug: string;
   status: 'publish';
   taxonomies: ContentTaxonomies;
+  localePayload?: WordPressLocalePayload;
 };
 
 export type WordPressPublishPayload = {
@@ -17,7 +29,7 @@ export type WordPressPublishPayload = {
   status: 'publish';
   categories?: readonly number[];
   tags?: readonly number[];
-};
+} & Record<string, unknown>;
 
 export type WordPressPublishContentType = 'post' | 'page';
 
@@ -36,6 +48,7 @@ export function computeWordPressPayloadHash({
     status: intent.status,
     categories: intent.taxonomies.categories ?? null,
     tags: intent.taxonomies.tags ?? null,
+    ...(intent.localePayload ? { localePayload: intent.localePayload } : {}),
   });
 
   return computeContentHash(canonicalPayload);
@@ -54,5 +67,8 @@ export function createWordPressPublishPayload({
     slug: intent.slug,
     status: intent.status,
     ...taxonomyPayload,
+    ...(intent.localePayload
+      ? { [intent.localePayload.fieldName]: intent.localePayload.value }
+      : {}),
   };
 }

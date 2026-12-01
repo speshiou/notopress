@@ -9,7 +9,7 @@ import {
 } from '../../../src/lib/local-images';
 import type { NoteReference } from '../../../src/lib/note-links';
 import { computeContentHash } from '../../core/state/sync-state';
-import type { WordPressPublishContentType } from './publish-payload';
+import type { WordPressLocalePayload, WordPressPublishContentType } from './publish-payload';
 
 const WORDPRESS_RENDERER_REVISION = 3;
 
@@ -18,6 +18,8 @@ export function collectLocalImageInputs({
   assetFiles,
   responsiveImageWidths,
   sourceDirectory,
+  sourceRoot = 'content',
+  preferredLocale,
   resolveImageAlias,
   noteReferences = [],
 }: {
@@ -26,9 +28,17 @@ export function collectLocalImageInputs({
   assetFiles: readonly string[];
   responsiveImageWidths?: Readonly<Record<string, readonly number[]>>;
   sourceDirectory?: string;
+  sourceRoot?: string;
+  preferredLocale?: string;
   resolveImageAlias?: ResolveImageAlias;
 }) {
-  const resolvedMarkdown = resolveMarkdownImagePaths({ markdown: preprocessWikilinks(markdown, assetFiles, noteReferences), availableFiles: assetFiles, sourceDirectory, resolveImageAlias });
+  const resolvedMarkdown = resolveMarkdownImagePaths({
+    markdown: preprocessWikilinks(markdown, assetFiles, noteReferences, preferredLocale),
+    availableFiles: assetFiles,
+    sourceDirectory,
+    sourceRoot,
+    resolveImageAlias,
+  });
   const inputs: { path: string; widths: readonly number[] | null }[] = [];
   const imagePattern = /!\[[^\]]*\]\((<[^>]+>|[^)\s]+)(?:\s+[^)]*)?\)/g;
   let match: RegExpExecArray | null;
@@ -54,6 +64,7 @@ export function computeWordPressPublicationInputHash({
   wordpressSlug,
   contentType,
   taxonomies,
+  localePayload,
   noteReferences,
   siteId,
   imageHost,
@@ -61,6 +72,8 @@ export function computeWordPressPublicationInputHash({
   assetFiles,
   responsiveImageWidths,
   sourceDirectory,
+  sourceRoot = 'content',
+  preferredLocale,
   resolveImageAlias,
 }: {
   sourceHash: string;
@@ -70,6 +83,7 @@ export function computeWordPressPublicationInputHash({
   wordpressSlug: string;
   contentType: WordPressPublishContentType;
   taxonomies: ContentTaxonomies;
+  localePayload?: WordPressLocalePayload;
   noteReferences: readonly NoteReference[];
   siteId: string;
   imageHost: string;
@@ -77,6 +91,8 @@ export function computeWordPressPublicationInputHash({
   assetFiles: readonly string[];
   responsiveImageWidths?: Readonly<Record<string, readonly number[]>>;
   sourceDirectory?: string;
+  sourceRoot?: string;
+  preferredLocale?: string;
   resolveImageAlias?: ResolveImageAlias;
 }): string {
   const embeddedMarkdown = noteReferences
@@ -91,6 +107,7 @@ export function computeWordPressPublicationInputHash({
     wordpressSlug,
     contentType,
     taxonomies,
+    ...(localePayload ? { localePayload } : {}),
     references: noteReferences.map((reference) => ({
       fullSlug: reference.fullSlug,
       title: reference.title,
@@ -103,12 +120,15 @@ export function computeWordPressPublicationInputHash({
       imageHost,
       thumbnailSizes,
       sourceDirectory: sourceDirectory || '',
+      ...(sourceRoot !== 'content' ? { sourceRoot } : {}),
       images: collectLocalImageInputs({
         markdown: `${markdown}\n${embeddedMarkdown}`,
         noteReferences,
         assetFiles,
         responsiveImageWidths,
         sourceDirectory,
+        sourceRoot,
+        preferredLocale,
         resolveImageAlias,
       }),
     },

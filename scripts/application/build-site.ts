@@ -37,6 +37,7 @@ export async function buildSite({
       vaultPath: site.vaultPath,
       thumbnailSizes,
       rewrites: site.rewrites,
+      locales: site.locales,
       prepareThumbnails: mode !== 'content' || !prepareOnly,
       dryRun: readOnly,
       verbose,
@@ -46,7 +47,7 @@ export async function buildSite({
     }),
   });
   const contentSnapshot = await stageTimer.measure({
-    stage: 'build.snapshot', run: () => buildContentSnapshot({ vaultPath: site.vaultPath, allIndices }),
+    stage: 'build.snapshot', run: () => buildContentSnapshot({ vaultPath: site.vaultPath, allIndices, locales: site.locales }),
   });
   const renderedContent = mode === 'content' ? { artifacts: [] } : await stageTimer.measure({
     stage: 'build.render',
@@ -60,6 +61,7 @@ export async function buildSite({
       thumbnailSizes,
       noteIncludePaths: site.noteIncludePaths,
       linkRules: site.linkRules,
+      locales: site.locales,
       dryRun: readOnly,
       collectArtifact,
       collectSourceArtifact: prepareOnly ? (artifact) => { sourceArtifacts.push(artifact); } : undefined,

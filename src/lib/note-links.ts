@@ -10,6 +10,7 @@ export type NoteReference = {
   linkable?: boolean;
   publicSlug?: string;
   shadowed?: boolean;
+  locale?: string;
 };
 
 export type NoteReferenceInput = {
@@ -19,6 +20,7 @@ export type NoteReferenceInput = {
   linkable?: boolean;
   publicSlug?: string;
   shadowed?: boolean;
+  locale?: string;
 };
 
 export type WikilinkTargets = {
@@ -73,7 +75,13 @@ export function parseWikilinkContent({ content }: { content: string }): { target
   return label ? { target, label } : { target };
 }
 
-export function createNoteReferenceResolver({ notes }: { notes: readonly NoteReferenceInput[] }) {
+export function createNoteReferenceResolver({
+  notes,
+  preferredLocale,
+}: {
+  notes: readonly NoteReferenceInput[];
+  preferredLocale?: string;
+}) {
   const references = notes.map((note) => {
     const publicSlug = note.publicSlug ?? toPublicSlug({ fullSlug: note.fullSlug });
     return {
@@ -82,10 +90,12 @@ export function createNoteReferenceResolver({ notes }: { notes: readonly NoteRef
       href: getNoteHref({ publicSlug }),
     };
   });
+  const referencesByFullSlug = new Map<string, NoteReference>();
   const referencesByKey = new Map<string, NoteReference>();
   const referencesByLeaf = new Map<string, NoteReference[]>();
 
   for (const reference of references) {
+    referencesByFullSlug.set(reference.fullSlug, reference);
     const keys = new Set<string>([reference.fullSlug]);
     if (reference.publicSlug) {
       keys.add(reference.publicSlug);
@@ -112,6 +122,25 @@ export function createNoteReferenceResolver({ notes }: { notes: readonly NoteRef
   return {
     resolve({ target }: { target: string }): NoteReference | null {
       const normalizedTarget = normalizeNoteTarget(target);
+      const isBareTarget = !normalizedTarget.includes("/");
+
+      if (preferredLocale && isBareTarget) {
+        const leafMatches = referencesByLeaf.get(normalizedTarget) || [];
+        const sameLocale = leafMatches.filter((note) => note.locale === preferredLocale);
+        if (sameLocale.length === 1) {
+          return sameLocale[0];
+        }
+        const unshadowedSameLocale = sameLocale.filter((note) => !note.shadowed);
+        if (unshadowedSameLocale.length === 1) {
+          return unshadowedSameLocale[0];
+        }
+      }
+
+      const fullSlugMatch = referencesByFullSlug.get(normalizedTarget);
+      if (fullSlugMatch) {
+        return fullSlugMatch;
+      }
+
       const exactMatch = referencesByKey.get(normalizedTarget);
       if (exactMatch) {
         return exactMatch;
@@ -120,6 +149,17 @@ export function createNoteReferenceResolver({ notes }: { notes: readonly NoteRef
       const leafMatches = referencesByLeaf.get(normalizedTarget) || [];
       if (leafMatches.length === 1) {
         return leafMatches[0];
+      }
+
+      if (preferredLocale) {
+        const sameLocale = leafMatches.filter((note) => note.locale === preferredLocale);
+        if (sameLocale.length === 1) {
+          return sameLocale[0];
+        }
+        const unshadowedSameLocale = sameLocale.filter((note) => !note.shadowed);
+        if (unshadowedSameLocale.length === 1) {
+          return unshadowedSameLocale[0];
+        }
       }
 
       const unshadowed = leafMatches.filter((note) => !note.shadowed);

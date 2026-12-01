@@ -3,12 +3,21 @@ import { z } from 'zod';
 import { mkdir, readdir, readFile, stat, writeFile } from 'fs/promises';
 import { type Stats } from 'fs';
 import path from 'path';
-import { INDEX_JSON, ROOT_JSON } from '../../../src/lib/constants';
+import { ROOT_JSON } from '../../../src/lib/constants';
 import { PageMetadata, VaultDirectoryIndex, VaultRootIndex } from '../../../src/lib/vault';
 import { isGeneratedThumbnailPath } from '../../../src/lib/responsive-images';
 import { exists, scanContentAssetFiles, scanPublicFiles, type FileEntry } from '../files';
 import { generateImageThumbnails } from './thumbnails';
 import { parseContentTaxonomies } from '../../../src/lib/content-metadata';
+import type { SiteLocales } from '../../../src/domain/locales';
+import {
+  composeLocaleIndexKey,
+  DEFAULT_CONTENT_ROOT,
+  getDirectoryIndexFilePath,
+  listLocaleEntries,
+  parseContentLocaleMetadata,
+  splitLocaleSourceSlug,
+} from '../../../src/lib/locales';
 import { buildRouteTable, composeFullSlug, type RewriteRule } from '../../../src/lib/rewrites';
 import { findUnescapedWikilinksInTables, formatUnescapedTableWikilinkWarning } from '../../../src/lib/table-wikilinks';
 import { passthroughStageTimer, type StageTimer } from '../stage-timing';
@@ -91,26 +100,42 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
     baseDir,
     dryRun,
     allIndices,
+    sourceRoot = DEFAULT_CONTENT_ROOT,
+    localeCode,
+    localesConfigured = false,
   }: {
     dir: string;
     baseDir: string;
     dryRun: boolean;
     allIndices: Map<string, VaultDirectoryIndex>;
+    sourceRoot?: string;
+    localeCode?: string;
+    localesConfigured?: boolean;
   }): Promise<{ index: VaultDirectoryIndex; allDirs: string[] }> {
     const entries = [...await deps.readdir(dir, { withFileTypes: true })].sort((left, right) => compareStrings({ left: left.name, right: right.name }));
     const pages: PageMetadata[] = [];
     const allDirs: string[] = [];
 
     const relDir = deps.relativePath(baseDir, dir).replace(/\\/g, '/');
+    const indexKey = composeLocaleIndexKey({ sourceRoot, relativeDirectory: relDir });
 
     for (const entry of entries) {
       const fullPath = deps.joinPath(dir, entry.name);
 
       if (entry.isDirectory()) {
         if (entry.name !== '.git' && entry.name !== 'node_modules' && !isGeneratedArtifactDirectory(entry.name)) {
-          const result = await scanAndGenerate({ dir: fullPath, baseDir, dryRun, allIndices });
+          const result = await scanAndGenerate({
+            dir: fullPath,
+            baseDir,
+            dryRun,
+            allIndices,
+            sourceRoot,
+            localeCode,
+            localesConfigured,
+          });
           const childRelDir = deps.relativePath(baseDir, fullPath).replace(/\\/g, '/');
-          allDirs.push(childRelDir, ...result.allDirs);
+          const childIndexKey = composeLocaleIndexKey({ sourceRoot, relativeDirectory: childRelDir });
+          allDirs.push(childIndexKey, ...result.allDirs);
         }
       } else if (entry.isFile() && entry.name.endsWith('.md')) {
         const fileContent = await deps.readFile(fullPath, 'utf-8');
@@ -123,6 +148,18 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
 
         const { data, content } = deps.parseMatter(fileContent);
         const taxonomies = parseContentTaxonomies({ frontmatter: data });
+        const localeMeta = parseContentLocaleMetadata({ frontmatter: data });
+
+        if (!localesConfigured && (localeMeta.lang || localeMeta.translationKey)) {
+          throw new Error(
+            `Document "${relPath}" declares locale metadata ("lang"/"translationKey"), but "locales" is not configured for this site in registry.json.`
+          );
+        }
+        if (localesConfigured && localeCode && localeMeta.lang && localeMeta.lang.toLowerCase() !== localeCode.toLowerCase()) {
+          throw new Error(
+            `Document "${composeLocaleIndexKey({ sourceRoot, relativeDirectory: relPath })}" declares frontmatter lang "${localeMeta.lang}", which conflicts with configured locale "${localeCode}" for "${sourceRoot}".`
+          );
+        }
 
         if (data.published === false) {
           continue;
@@ -168,7 +205,17 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
           }
         }
 
-        pages.push({ title, slug, date, updatedAt, excerpt, ...taxonomies });
+        pages.push({
+          title,
+          slug,
+          date,
+          updatedAt,
+          excerpt,
+          ...taxonomies,
+          ...(localeCode ? { locale: localeCode } : {}),
+          ...(sourceRoot !== DEFAULT_CONTENT_ROOT ? { sourceRoot } : {}),
+          ...(localeMeta.translationKey ? { translationKey: localeMeta.translationKey } : {}),
+        });
       }
     }
 
@@ -179,7 +226,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
       pages,
     };
 
-    allIndices.set(relDir, indexData);
+    allIndices.set(indexKey, indexData);
 
     return { index: indexData, allDirs };
   }
@@ -190,6 +237,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
       vaultPath,
       thumbnailSizes,
       rewrites,
+      locales,
       dryRun = false,
       verbose = false,
       stageTimer = passthroughStageTimer,
@@ -200,6 +248,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
       vaultPath: string;
       thumbnailSizes: readonly number[];
       rewrites?: readonly RewriteRule[];
+      locales?: SiteLocales;
       dryRun?: boolean;
       verbose?: boolean;
       prepareThumbnails?: boolean;
@@ -216,16 +265,46 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
         throw new Error(`The required "content" directory is missing in the vault: ${vaultPath}`);
       }
 
+      const localeEntries = listLocaleEntries({ locales });
+      const defaultLocale = localeEntries.find((entry) => entry.isDefault);
+      const localesConfigured = Boolean(locales);
+
       deps.logger.log(`\n🔍 Recursively scanning "content" directory in ${contentDir}...`);
       const allIndices = new Map<string, VaultDirectoryIndex>();
       const { index: rootContentIndex, allDirs } = await stageTimer.measure({
         stage: 'build.content-scan',
-        run: () => scanAndGenerate({
-          dir: contentDir,
-          baseDir: contentDir,
-          dryRun,
-          allIndices,
-        }),
+        run: async () => {
+          const defaultScan = await scanAndGenerate({
+            dir: contentDir,
+            baseDir: contentDir,
+            dryRun,
+            allIndices,
+            sourceRoot: DEFAULT_CONTENT_ROOT,
+            localeCode: defaultLocale?.code,
+            localesConfigured,
+          });
+          const combinedDirs = [...defaultScan.allDirs];
+
+          for (const entry of localeEntries) {
+            if (entry.isDefault) continue;
+            const localeDir = deps.joinPath(vaultPath, entry.path);
+            if (!(await deps.exists(localeDir))) {
+              continue;
+            }
+            const localeScan = await scanAndGenerate({
+              dir: localeDir,
+              baseDir: localeDir,
+              dryRun,
+              allIndices,
+              sourceRoot: entry.path,
+              localeCode: entry.code,
+              localesConfigured: true,
+            });
+            combinedDirs.push(entry.path, ...localeScan.allDirs);
+          }
+
+          return { index: defaultScan.index, allDirs: combinedDirs };
+        },
       });
 
       const fullSlugs: string[] = [];
@@ -235,26 +314,60 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
         }
       }
 
-      const routeTable = buildRouteTable({ fullSlugs, rules: rewrites });
+      const routeTable = buildRouteTable({ fullSlugs, rules: rewrites, locales });
       for (const shadow of routeTable.shadows) {
         deps.logger.warn(
           `⚠️  Rewrite shadow: "${shadow.shadowedFullSlug}" maps to "/${shadow.publicSlug === 'page' ? '' : shadow.publicSlug}" but "${shadow.winnerFullSlug}" is served first.`
         );
       }
 
+      const translationsByKey = new Map<string, Record<string, string>>();
+      const keyOwners = new Map<string, string>();
       for (const [directory, dirIndex] of allIndices.entries()) {
         for (const page of dirIndex.pages) {
           const fullSlug = composeFullSlug({ directory, slug: page.slug });
-          page.publicSlug = routeTable.publicSlugByFullSlug[fullSlug] || page.slug;
+          const publicSlug = routeTable.publicSlugByFullSlug[fullSlug] || page.slug;
+          page.publicSlug = publicSlug;
+
+          if (localesConfigured && page.locale) {
+            const { entry } = splitLocaleSourceSlug({ sourceSlug: fullSlug, locales });
+            const urlPrefix = entry?.urlPrefix ?? '';
+            const localePublicSlug = urlPrefix && publicSlug.startsWith(`${urlPrefix}/`)
+              ? publicSlug.slice(urlPrefix.length + 1)
+              : (urlPrefix && publicSlug === urlPrefix ? 'page' : publicSlug);
+            const translationKey = page.translationKey || localePublicSlug;
+            page.translationKey = translationKey;
+
+            const ownerKey = `${page.locale}:${translationKey}`;
+            const priorOwner = keyOwners.get(ownerKey);
+            if (priorOwner && priorOwner !== fullSlug) {
+              throw new Error(
+                `Duplicate translationKey "${translationKey}" in locale "${page.locale}": "${priorOwner}" and "${fullSlug}".`
+              );
+            }
+            keyOwners.set(ownerKey, fullSlug);
+
+            const group = translationsByKey.get(translationKey) || {};
+            group[page.locale] = publicSlug;
+            translationsByKey.set(translationKey, group);
+          }
+        }
+      }
+
+      const translations: Record<string, Record<string, string>> = {};
+      if (localesConfigured) {
+        for (const [key, map] of [...translationsByKey.entries()].sort(([a], [b]) => compareStrings({ left: a, right: b }))) {
+          if (Object.keys(map).length >= 2) {
+            translations[key] = map;
+          }
         }
       }
 
       for (const [relDir, indexData] of allIndices.entries()) {
-        const indexPath = relDir
-          ? deps.joinPath(contentDir, relDir, INDEX_JSON)
-          : deps.joinPath(contentDir, INDEX_JSON);
+        const artifactPath = getDirectoryIndexFilePath({ indexKey: relDir, locales });
+        const indexPath = deps.joinPath(vaultPath, artifactPath);
         collectArtifact?.(createBuildArtifact({
-          path: relDir ? `content/${relDir}/${INDEX_JSON}` : `content/${INDEX_JSON}`,
+          path: artifactPath,
           content: JSON.stringify(indexData, null, 2),
         }));
         if (!dryRun) {
@@ -318,6 +431,8 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
         },
         routes: routeTable.routes,
         publicDirectories: routeTable.publicDirectories,
+        ...(locales ? { locales } : {}),
+        ...(Object.keys(translations).length > 0 ? { translations } : {}),
       };
 
       collectArtifact?.(createBuildArtifact({ path: ROOT_JSON, content: JSON.stringify(vaultRootIndex, null, 2) }));

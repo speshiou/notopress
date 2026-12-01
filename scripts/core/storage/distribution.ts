@@ -20,7 +20,9 @@ export function selectDistributionArtifacts({ generatedArtifacts, scope, publicF
     return { generated: generatedArtifacts.filter((artifact) => paths.has(artifact.path)), assets };
   }
   // Native indexes advertise the whole site, so native publication must include its HTML and public files.
-  const selected = generatedArtifacts.filter((artifact) => artifact.path.startsWith(`${RENDERED_DIR}/content/`));
+  const selected = generatedArtifacts.filter(
+    (artifact) => artifact.path.startsWith(`${RENDERED_DIR}/`) && artifact.path.endsWith('.html')
+  );
   const assets = new Set(publicFiles.filter((file) => !/\.md$/i.test(file)).map((file) => `public/${file}`));
   for (const artifact of selected) {
     if (!artifact.distribution) throw new Error(`Missing rendered dependency metadata: ${artifact.path}.`);
@@ -30,7 +32,7 @@ export function selectDistributionArtifacts({ generatedArtifacts, scope, publicF
   const selectedPaths = new Set(selected.map((artifact) => artifact.path));
   const generated = generatedArtifacts.filter((artifact) => selectedPaths.has(artifact.path) || assets.has(artifact.path)
     || artifact.path === ROOT_JSON
-    || (artifact.path.startsWith('content/') && artifact.path.split('/').pop() === INDEX_JSON)
+    || artifact.path.split('/').pop() === INDEX_JSON
     || (artifact.path.startsWith('public/') && isGeneratedSitemapPath(artifact.path))
     || artifact.path.split('/').includes(THUMBNAILS_DIR));
   return { generated, assets: [...assets].sort((left, right) => compareStrings({ left, right })) };

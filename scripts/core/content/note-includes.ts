@@ -134,6 +134,7 @@ export async function collectNoteReferencesForLocalMarkdown({
   privateNoteReferences = [],
   markdown,
   readPublicNote,
+  preferredLocale,
   logger = console,
   readPrivateNote = readMarkdownSource,
 }: {
@@ -141,6 +142,7 @@ export async function collectNoteReferencesForLocalMarkdown({
   privateNoteReferences?: readonly NoteReferenceInput[];
   markdown: string;
   readPublicNote: ({ fullSlug }: { fullSlug: string }) => Promise<string>;
+  preferredLocale?: string;
   logger?: Logger;
   readPrivateNote?: (filePath: string) => Promise<string>;
 }): Promise<NoteReference[]> {
@@ -149,8 +151,8 @@ export async function collectNoteReferencesForLocalMarkdown({
     return [];
   }
 
-  const publicResolver = createNoteReferenceResolver({ notes: publicNoteReferences });
-  const embedResolver = createNoteReferenceResolver({ notes: [...publicNoteReferences, ...privateNoteReferences] });
+  const publicResolver = createNoteReferenceResolver({ notes: publicNoteReferences, preferredLocale });
+  const embedResolver = createNoteReferenceResolver({ notes: [...publicNoteReferences, ...privateNoteReferences], preferredLocale });
   const privateSourcesBySlug = buildPrivateSourcesBySlug({ privateNoteReferences });
   const referencesByFullSlug = new Map<string, NoteReference>();
   const embedTargetsToFetch = [...wikilinkTargets.embeds];

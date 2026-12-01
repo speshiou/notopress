@@ -5,6 +5,7 @@ import { renderMarkdownContent } from '../../../src/lib/markdown';
 import { VaultDirectoryIndex, VaultRootIndex } from '../../../src/lib/vault';
 import { type NoteReferenceInput } from '../../../src/lib/note-links';
 import { isRouteWinner } from '../../../src/lib/rewrites';
+import { DEFAULT_CONTENT_ROOT, getRenderedContentHtmlPath } from '../../../src/lib/locales';
 import { collectNoteReferencesForLocalMarkdown, collectPrivateNoteIncludes } from './note-includes';
 import {
   buildContentSnapshot,
@@ -15,6 +16,7 @@ import { createTrackedSourceReader, createBuildArtifact, type CollectBuildArtifa
 import { passthroughStageTimer, type StageTimer } from '../stage-timing';
 import { createDistributionAssetResolver } from './distribution-assets';
 import type { LinkRule } from '../../../src/domain/link-rules';
+import type { SiteLocales } from '../../../src/domain/locales';
 
 type Logger = Pick<typeof console, 'log'>;
 
@@ -40,6 +42,7 @@ function buildPublicNoteReferences({
     fullSlug: document.sourceSlug,
     title: document.title,
     publicSlug: document.publicSlug,
+    ...(document.locale ? { locale: document.locale } : {}),
     shadowed: routes
       ? !isRouteWinner({
         routes,
@@ -50,7 +53,18 @@ function buildPublicNoteReferences({
   }));
 }
 
-export function getRenderedContentPath({ fullSlug }: { fullSlug: string }): string {
+export function getRenderedContentPath({
+  fullSlug,
+  sourceRoot = DEFAULT_CONTENT_ROOT,
+  localeRelativeSlug,
+}: {
+  fullSlug: string;
+  sourceRoot?: string;
+  localeRelativeSlug?: string;
+}): string {
+  if (sourceRoot !== DEFAULT_CONTENT_ROOT && localeRelativeSlug) {
+    return getRenderedContentHtmlPath({ sourceRoot, localeRelativeSlug });
+  }
   return `${RENDERED_DIR}/content/${fullSlug}.html`;
 }
 
@@ -81,6 +95,7 @@ export async function generateRenderedContent({
   rootIndex,
   thumbnailSizes,
   linkRules,
+  locales,
   noteIncludePaths,
   dryRun,
   logger = console,
@@ -97,6 +112,7 @@ export async function generateRenderedContent({
   rootIndex: VaultRootIndex;
   thumbnailSizes: readonly number[];
   linkRules?: readonly LinkRule[];
+  locales?: SiteLocales;
   noteIncludePaths?: readonly string[];
   dryRun: boolean;
   logger?: Logger;
@@ -105,7 +121,7 @@ export async function generateRenderedContent({
   distributionAssetPaths?: readonly string[];
   stageTimer?: StageTimer;
 }): Promise<RenderedContentResult> {
-  const snapshot = contentSnapshot || await buildContentSnapshot({ vaultPath, allIndices });
+  const snapshot = contentSnapshot || await buildContentSnapshot({ vaultPath, allIndices, locales });
   const assetFiles = rootIndex.assetFiles || rootIndex.publicFiles;
   const publicNoteReferences = buildPublicNoteReferences({ contentSnapshot: snapshot, routes: rootIndex.routes });
   const resolveAssets = createDistributionAssetResolver({ siteId, imageHost, assetFiles,
@@ -121,11 +137,17 @@ export async function generateRenderedContent({
   const artifacts: RenderedContentArtifact[] = [];
 
   for (const document of snapshot.documents) {
-    const renderedPath = path.join(vaultPath, getRenderedContentPath({ fullSlug: document.sourceSlug }));
+    const renderedRelPath = getRenderedContentPath({
+      fullSlug: document.sourceSlug,
+      sourceRoot: document.sourceRoot,
+      localeRelativeSlug: document.localeRelativeSlug,
+    });
+    const renderedPath = path.join(vaultPath, renderedRelPath);
     const noteReferences = await collectNoteReferencesForLocalMarkdown({
       publicNoteReferences,
       privateNoteReferences,
       readPrivateNote: readNoteSource,
+      preferredLocale: document.locale,
       markdown: document.markdown,
       readPublicNote: async ({ fullSlug: noteSlug }) => {
         const embeddedDocument = findSnapshotDocument({ snapshot, sourceSlug: noteSlug });
@@ -139,6 +161,8 @@ export async function generateRenderedContent({
       linkRules,
       markdown: document.markdown,
       sourceDirectory: document.directory,
+      sourceRoot: document.sourceRoot,
+      preferredLocale: document.locale,
       thumbnailSizes,
       assetFiles,
       responsiveImageWidths: rootIndex.responsiveImageWidths,
@@ -150,21 +174,21 @@ export async function generateRenderedContent({
         mode: imageHost ? 'absolute' : 'app-relative',
       },
     });
-    const artifact = createBuildArtifact({ path: getRenderedContentPath({ fullSlug: document.sourceSlug }), content: html });
+    const artifact = createBuildArtifact({ path: renderedRelPath, content: html });
     artifacts.push({ path: artifact.path, contentHash: artifact.contentHash });
     collectArtifact?.({
       ...artifact,
       distribution: {
         sourceSlug: document.sourceSlug,
         noteSlugs: [...new Set([document.sourceSlug, ...noteReferences.map((note) => note.fullSlug)])].sort(),
-        assets: resolveAssets({ html, sourceDirectory: document.directory }),
+        assets: resolveAssets({ html, sourceDirectory: document.directory, sourceRoot: document.sourceRoot }),
       },
     });
 
     if (dryRun) {
       const change = await getRenderedContentChange({ renderedPath, renderedHtml: html });
       if (change) {
-        logger.log(`${collectArtifact ? '[PLAN]' : '[DRY RUN]'} Would ${change} rendered HTML: ${getRenderedContentPath({ fullSlug: document.sourceSlug })}`);
+        logger.log(`${collectArtifact ? '[PLAN]' : '[DRY RUN]'} Would ${change} rendered HTML: ${renderedRelPath}`);
         changedCount += 1;
       }
     } else {

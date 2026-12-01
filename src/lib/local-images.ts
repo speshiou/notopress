@@ -65,11 +65,13 @@ export function resolveLocalImagePath({
   src,
   availableFiles,
   sourceDirectory,
+  sourceRoot = "content",
   resolveImageAlias,
 }: {
   src: string;
   availableFiles?: readonly string[];
   sourceDirectory?: string;
+  sourceRoot?: string;
   resolveImageAlias?: ResolveImageAlias;
 }): string {
   const cleanSrc = safelyDecodeUriComponent({ value: src.replace(/^\//, "") });
@@ -79,9 +81,24 @@ export function resolveLocalImagePath({
 
   const imageIndex = getLocalImageIndex(availableFiles);
   if (sourceDirectory !== undefined && !src.startsWith("/")) {
-    const documentRelativePath = path.posix.normalize(path.posix.join(sourceDirectory, cleanSrc));
-    if (!documentRelativePath.startsWith("../") && imageIndex.availableFileSet.has(documentRelativePath)) {
-      return documentRelativePath;
+    if (sourceRoot === "content") {
+      const documentRelativePath = path.posix.normalize(path.posix.join(sourceDirectory, cleanSrc));
+      if (!documentRelativePath.startsWith("../") && imageIndex.availableFileSet.has(documentRelativePath)) {
+        return documentRelativePath;
+      }
+    } else {
+      const vaultDocDir = sourceDirectory ? `${sourceRoot}/${sourceDirectory}` : sourceRoot;
+      const vaultRelativePath = path.posix.normalize(path.posix.join(vaultDocDir, cleanSrc));
+      if (!vaultRelativePath.startsWith("../")) {
+        for (const rootPrefix of ["content/", "public/"] as const) {
+          if (vaultRelativePath.startsWith(rootPrefix)) {
+            const candidate = vaultRelativePath.slice(rootPrefix.length);
+            if (imageIndex.availableFileSet.has(candidate)) {
+              return candidate;
+            }
+          }
+        }
+      }
     }
   }
   if (imageIndex.availableFileSet.has(cleanSrc)) {
@@ -103,11 +120,13 @@ export function resolveMarkdownImagePaths({
   markdown,
   availableFiles,
   sourceDirectory,
+  sourceRoot = "content",
   resolveImageAlias,
 }: {
   markdown: string;
   availableFiles: readonly string[];
   sourceDirectory?: string;
+  sourceRoot?: string;
   resolveImageAlias?: ResolveImageAlias;
 }): string {
   return markdown.replace(/!\[([^\]]*)\]\((<[^>]+>|[^)\s]+)([^)]*)\)/g, (match, alt, rawUrl, suffix) => {
@@ -116,7 +135,7 @@ export function resolveMarkdownImagePaths({
     const externalAlias = external ? resolveImageAlias?.(url) : undefined;
     if (external && !externalAlias) return match;
 
-    const resolvedPath = resolveLocalImagePath({ src: externalAlias || url, availableFiles, sourceDirectory, resolveImageAlias });
+    const resolvedPath = resolveLocalImagePath({ src: externalAlias || url, availableFiles, sourceDirectory, sourceRoot, resolveImageAlias });
     const trimmedSuffix = suffix.trim();
     const suffixText = trimmedSuffix ? ` ${trimmedSuffix}` : "";
     return `![${alt}](${formatMarkdownImageDestination({ src: resolvedPath })}${suffixText})`;
