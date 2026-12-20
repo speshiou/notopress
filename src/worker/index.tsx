@@ -333,9 +333,12 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
     } else {
       const locale = result.locale || site.defaultLocale;
       const isRootCollection = !result.requestedSlug || result.requestedSlug === INDEX_SLUG;
+      const navMatch = !isRootCollection
+        ? site.nav.find((item) => item.href.replace(/\/+$/, '') === `/${result.requestedSlug}`)
+        : undefined;
       const title = isRootCollection
         ? site.brand.name
-        : result.requestedSlug.split('/').pop() || site.brand.name;
+        : navMatch?.label || result.requestedSlug.split('/').pop() || site.brand.name;
       const seo = buildCollectionSeo({
         site,
         requestedSlug: result.requestedSlug,

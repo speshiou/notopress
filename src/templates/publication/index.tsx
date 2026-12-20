@@ -9,6 +9,31 @@ import type {
   TemplateNotFoundProps,
 } from '../types';
 
+function getPublicationLabels(locale: string) {
+  if (locale.toLowerCase().startsWith('zh')) {
+    return {
+      home: '首頁',
+      toc: '目錄',
+      updated: '更新於',
+      readMore: '閱讀完整分析 →',
+      articleCount: (n: number) => `${n} 篇文章`,
+      emptyCollection: '此分類目前尚無已發布文章。',
+      notFoundTitle: '找不到頁面',
+      backHome: '返回首頁',
+    };
+  }
+  return {
+    home: 'Home',
+    toc: 'On this page',
+    updated: 'Updated',
+    readMore: 'Read analysis →',
+    articleCount: (n: number) => `${n} ${n === 1 ? 'article' : 'articles'}`,
+    emptyCollection: 'No published articles in this section yet.',
+    notFoundTitle: 'Page not found',
+    backHome: 'Back to Home',
+  };
+}
+
 function formatDisplayDate(isoDate: string, locale: string): string {
   const parsed = new Date(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
@@ -151,6 +176,10 @@ export const PublicationArticlePage: FC<TemplateArticleProps> = ({
   const showToc = headings.length >= 2;
   const isHomePage = (metadata.publicSlug ?? metadata.slug) === INDEX_SLUG;
   const sectionSlug = metadata.publicSlug?.includes('/') ? metadata.publicSlug.split('/')[0] : undefined;
+  const sectionLabel = sectionSlug
+    ? (site.nav.find((item) => item.href.replace(/\/+$/, '') === `/${sectionSlug}`)?.label || sectionSlug)
+    : undefined;
+  const labels = getPublicationLabels(locale);
 
   return (
     <Document site={site} seo={seo} locale={locale} widgets={metadata.widgets}>
@@ -166,10 +195,10 @@ export const PublicationArticlePage: FC<TemplateArticleProps> = ({
           {!isHomePage && (
             <div class="breadcrumbs mb-6 text-xs text-base-content/60">
               <ul>
-                <li><a href="/">Home</a></li>
+                <li><a href="/">{labels.home}</a></li>
                 {sectionSlug && (
                   <li>
-                    <a href={`/${sectionSlug}`} class="capitalize">{sectionSlug}</a>
+                    <a href={`/${sectionSlug}`} class="capitalize">{sectionLabel}</a>
                   </li>
                 )}
                 <li class="truncate max-w-xs">{metadata.title}</li>
@@ -207,7 +236,7 @@ export const PublicationArticlePage: FC<TemplateArticleProps> = ({
                     </time>
                     {hasMeaningfulUpdate && metadata.updatedAt && (
                       <span>
-                        Updated <time dateTime={metadata.updatedAt}>{formatDisplayDate(metadata.updatedAt, locale)}</time>
+                        {labels.updated} <time dateTime={metadata.updatedAt}>{formatDisplayDate(metadata.updatedAt, locale)}</time>
                       </span>
                     )}
                     {metadata.tags && metadata.tags.length > 0 && (
@@ -231,7 +260,7 @@ export const PublicationArticlePage: FC<TemplateArticleProps> = ({
               <aside class="hidden xl:block" aria-label="Table of contents">
                 <div class="sticky top-24 rounded-box border border-base-300 bg-base-200/40 p-4">
                   <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/60">
-                    On this page
+                    {labels.toc}
                   </p>
                   <nav>
                     <ul class="space-y-2 text-sm">
@@ -266,7 +295,9 @@ export const PublicationCollectionPage: FC<TemplateCollectionProps> = ({
   requestedSlug,
   pages,
   locale,
-}) => (
+}) => {
+  const labels = getPublicationLabels(locale);
+  return (
   <Document site={site} seo={seo} locale={locale}>
     <div class="flex min-h-screen flex-col">
       <PublicationHeader site={site} currentPath={requestedSlug ? `/${requestedSlug}` : '/'} locale={locale} />
@@ -283,7 +314,7 @@ export const PublicationCollectionPage: FC<TemplateCollectionProps> = ({
               )}
             </div>
             <span class="badge badge-neutral badge-outline">
-              {pages.length} {pages.length === 1 ? 'article' : 'articles'}
+              {labels.articleCount(pages.length)}
             </span>
           </div>
         </header>
@@ -316,7 +347,7 @@ export const PublicationCollectionPage: FC<TemplateCollectionProps> = ({
                       </p>
                     )}
                     <div class="card-actions pt-1 text-xs font-semibold text-primary">
-                      Read analysis →
+                      {labels.readMore}
                     </div>
                   </div>
                 </a>
@@ -325,7 +356,7 @@ export const PublicationCollectionPage: FC<TemplateCollectionProps> = ({
           </div>
         ) : (
           <div class="rounded-box border border-dashed border-base-300 py-20 text-center text-base-content/60">
-            No published articles in this section yet.
+            {labels.emptyCollection}
           </div>
         )}
       </main>
@@ -333,26 +364,30 @@ export const PublicationCollectionPage: FC<TemplateCollectionProps> = ({
       <PublicationFooter site={site} feedHref={seo.feedHref} />
     </div>
   </Document>
-);
+  );
+};
 
 export const PublicationNotFoundPage: FC<TemplateNotFoundProps> = ({
   site,
   seo,
   pathname,
   locale,
-}) => (
+}) => {
+  const labels = getPublicationLabels(locale);
+  return (
   <Document site={site} seo={seo} locale={locale}>
     <div class="flex min-h-screen flex-col">
       <PublicationHeader site={site} locale={locale} />
       <main class="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 py-24 text-center">
         <p class="text-sm font-semibold uppercase tracking-widest text-primary">404</p>
-        <h1 class="mt-3 text-3xl font-bold tracking-tight">Page not found</h1>
+        <h1 class="mt-3 text-3xl font-bold tracking-tight">{labels.notFoundTitle}</h1>
         <p class="mt-4 text-sm text-base-content/70">
-          The page <code class="rounded bg-base-200 px-1.5 py-0.5 text-xs">{pathname}</code> could not be found.
+          <code class="rounded bg-base-200 px-1.5 py-0.5 text-xs">{pathname}</code>
         </p>
-        <a href="/" class="btn btn-primary btn-sm mt-8">Back to Home</a>
+        <a href="/" class="btn btn-primary btn-sm mt-8">{labels.backHome}</a>
       </main>
       <PublicationFooter site={site} feedHref={seo.feedHref} />
     </div>
   </Document>
-);
+  );
+};

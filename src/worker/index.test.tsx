@@ -141,7 +141,7 @@ describe('Cloudflare Worker Hono SSR runtime', () => {
 
     expect(res.status).toBe(200);
     expect(body).toContain('/assets/widgets/runtime.js');
-    expect(body).toContain('On this page');
+    expect(body).toContain('目錄');
     expect(body).toContain('href="#revenue"');
     expect(body).toContain('hreflang="en"');
     expect(body).toContain('hreflang="x-default"');
