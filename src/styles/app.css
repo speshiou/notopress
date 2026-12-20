@@ -7,6 +7,12 @@
   themes: light --default, dark --prefersdark, corporate, business, nord, night, lofi, dim;
 }
 
+/* Ensure primary accent text/links/badges meet WCAG AA contrast on dark business surfaces */
+[data-theme="business"] {
+  --color-primary: oklch(74% 0.13 235);
+  --color-primary-content: oklch(18% 0.02 250);
+}
+
 /* Bridge @tailwindcss/typography prose tokens to active DaisyUI v5 theme variables */
 .prose {
   --tw-prose-body: var(--color-base-content);
