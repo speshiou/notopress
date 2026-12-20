@@ -1,6 +1,6 @@
 # NotoPress
 
-NotoPress turns a local Markdown vault into a content-driven Next.js site. Markdown remains the source of truth. Git keeps source articles and original assets. NotoPress builds a distribution of HTML, metadata and visitor-facing assets, uploads it to S3-compatible storage, and can publish the same canonical content through optional adapters such as WordPress.
+NotoPress turns a local Markdown vault into a content-driven Cloudflare Workers site powered by Hono JSX SSR, Tailwind CSS v4, DaisyUI v5, and framework-free widget islands. Markdown remains the source of truth. Git keeps source articles and original assets. NotoPress builds a distribution of HTML, metadata and visitor-facing assets, uploads it to R2/S3-compatible storage, and can publish the same canonical content through optional adapters such as WordPress.
 
 > [!CAUTION]
 > NotoPress is under active development. Command and configuration compatibility may change before a stable release.
@@ -18,7 +18,7 @@ reviewable composite publication plan
     ├── distribution files → AWS CLI → S3-compatible storage
     └── publisher payloads → configured target APIs
 
-Native default: HTML, indexes, sitemaps and assets → Next.js reader
+Native default: HTML, indexes and assets → Cloudflare Worker (Hono JSX SSR + direct R2 binding + dynamic sitemap/RSS)
 WordPress override: post HTML → WordPress API; required assets → storage
 ```
 
@@ -26,7 +26,7 @@ The native site and platform adapters share content discovery and publication pl
 
 ## Getting started
 
-You need Node.js, AWS CLI, and an S3-compatible bucket. Git is needed for source version control. Vercel is optional unless you use the included deployment workflow.
+You need Node.js, AWS CLI, and a Cloudflare R2 (or S3-compatible) bucket. Git is needed for source version control, and Wrangler is included for local preview and Cloudflare Workers deployment.
 
 ```bash
 npm install
@@ -257,7 +257,7 @@ scan source content for embedded secrets. It makes no commits, adds no upstream 
 untrack files already in Git. Review `git status`, commit your sources, and connect
 an upstream when wanted. Use Git LFS if original binary history becomes large.
 
-To sync content and deploy the Next.js runtime to Vercel in one workflow:
+To sync content, build client assets, and deploy the Cloudflare Worker in one workflow:
 
 ```bash
 npm run deploy -- example-blog
@@ -450,7 +450,7 @@ scripts/
 ```
 
 Storage uploads use AWS CLI: bounded `s3 cp --recursive` during publication and
-`s3 sync` for full reconciliation. The Next.js runtime uses the official AWS SDK
+`s3 sync` for full reconciliation. The Cloudflare Worker uses a direct R2 binding
 to read rendered HTML, JSON and assets; it does not parse source Markdown. There
 is no remote upload manifest. Local successful-upload hashes avoid repeated transfers.
 

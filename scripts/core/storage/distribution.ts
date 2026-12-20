@@ -1,6 +1,5 @@
 import { ROOT_JSON, INDEX_JSON, RENDERED_DIR, THUMBNAILS_DIR } from '../../../src/lib/constants';
 import type { BuildArtifact } from '../content/build-artifact';
-import { isGeneratedSitemapPath } from '../content/generated-paths';
 import { isPublishableVaultPath } from './paths';
 import { compareStrings } from '../order';
 
@@ -33,7 +32,6 @@ export function selectDistributionArtifacts({ generatedArtifacts, scope, publicF
   const generated = generatedArtifacts.filter((artifact) => selectedPaths.has(artifact.path) || assets.has(artifact.path)
     || artifact.path === ROOT_JSON
     || artifact.path.split('/').pop() === INDEX_JSON
-    || (artifact.path.startsWith('public/') && isGeneratedSitemapPath(artifact.path))
     || artifact.path.split('/').includes(THUMBNAILS_DIR));
   return { generated, assets: [...assets].sort((left, right) => compareStrings({ left, right })) };
 }

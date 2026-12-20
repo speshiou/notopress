@@ -1,4 +1,6 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import type { Site } from '../../../src/domain/registry';
 import { runProcess } from '../process';
 
@@ -21,23 +23,58 @@ export function buildDevVarsEntries(site: Site): Record<string, string> {
   };
 }
 
-export function buildWranglerDeployArgs(site: Site): string[] {
-  const args = [
-    'wrangler',
-    'deploy',
-    '--name',
-    getWorkerName(site),
-    '--var',
-    `VAULT_ROOT:${site.siteId}`,
+export function buildWranglerDeployConfig({
+  site,
+  projectRoot = process.cwd(),
+}: {
+  site: Site;
+  projectRoot?: string;
+}): Record<string, unknown> {
+  if (!site.bucketName) {
+    throw new Error(`"bucketName" is required to deploy Cloudflare Worker for site "${site.siteId}".`);
+  }
+
+  const origin = getSiteOrigin(site) || '';
+  const routes: Array<string | { pattern: string; custom_domain: true }> = [
+    ...(site.cloudflare?.customDomains || []).map((pattern) => ({ pattern, custom_domain: true as const })),
+    ...(site.cloudflare?.routes || []),
   ];
-  const origin = getSiteOrigin(site);
-  if (origin) {
-    args.push('--var', `SITE_ORIGIN:${origin}`);
-  }
-  for (const route of site.cloudflare?.routes || []) {
-    args.push('--route', route);
-  }
-  return args;
+
+  return {
+    name: getWorkerName(site),
+    main: path.resolve(projectRoot, 'src/worker/index.tsx'),
+    compatibility_date: '2026-12-20',
+    compatibility_flags: ['nodejs_compat'],
+    assets: {
+      directory: path.resolve(projectRoot, 'dist/client'),
+      binding: 'ASSETS',
+      html_handling: 'none',
+      not_found_handling: 'none',
+      run_worker_first: ['/api/*', '/media/*', '/sitemap.xml', '/robots.txt', '/feed.xml'],
+    },
+    r2_buckets: [
+      {
+        binding: 'VAULT_BUCKET',
+        bucket_name: site.bucketName,
+      },
+    ],
+    vars: {
+      VAULT_ROOT: site.siteId,
+      SITE_ORIGIN: origin,
+    },
+    ...(routes.length > 0 ? { routes } : {}),
+    observability: {
+      enabled: true,
+      logs: {
+        enabled: true,
+        head_sampling_rate: 1,
+      },
+      traces: {
+        enabled: true,
+        head_sampling_rate: 0.05,
+      },
+    },
+  };
 }
 
 export async function configureLocalEnvironment({
@@ -74,9 +111,11 @@ export async function configureLocalEnvironment({
 export async function deployApplication({
   site,
   run = runProcess,
+  projectRoot = process.cwd(),
 }: {
   site: Site;
   run?: typeof runProcess;
+  projectRoot?: string;
 }): Promise<void> {
   const commandEnv: NodeJS.ProcessEnv = {
     ...process.env,
@@ -89,11 +128,20 @@ export async function deployApplication({
     options: { stdio: 'inherit', env: commandEnv },
   });
 
-  await run({
-    command: 'npx',
-    args: buildWranglerDeployArgs(site),
-    options: { stdio: 'inherit', env: commandEnv },
-  });
+  const config = buildWranglerDeployConfig({ site, projectRoot });
+  const tempDir = await mkdtemp(path.join(tmpdir(), 'notopress-wrangler-'));
+  const configPath = path.join(tempDir, 'wrangler.json');
 
-  console.log(`\n✨ Cloudflare Worker "${getWorkerName(site)}" deployed successfully!`);
+  try {
+    await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+    await run({
+      command: 'npx',
+      args: ['wrangler', 'deploy', '--config', configPath],
+      options: { stdio: 'inherit', env: commandEnv },
+    });
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+
+  console.log(`\n✨ Cloudflare Worker "${getWorkerName(site)}" deployed successfully (bucket: ${site.bucketName})!`);
 }

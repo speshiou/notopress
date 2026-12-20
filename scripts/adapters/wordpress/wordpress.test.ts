@@ -1171,7 +1171,7 @@ describe('WordPress Deployment Library', () => {
       });
 
       const result = restoreLocalImagePath(
-        '/api/vault-public/docs/screenshot.webp',
+        '/media/docs/screenshot.webp',
         mockSite,
         mockRegistry
       );

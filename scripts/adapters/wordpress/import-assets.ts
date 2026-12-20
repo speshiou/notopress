@@ -86,11 +86,12 @@ export function createWordPressAssetImporter({
     return undefined;
   }
 
-  const APP_MEDIA_PREFIXES = ['/media/', '/api/vault-public/'] as const;
+  const APP_MEDIA_PREFIX = '/media/';
 
   function parseAppMediaPath(src: string): string | undefined {
-    const prefix = APP_MEDIA_PREFIXES.find((candidate) => src.startsWith(candidate));
-    return prefix ? safelyDecodeUriComponent({ value: src.slice(prefix.length).split(/[?#]/)[0] }) : undefined;
+    return src.startsWith(APP_MEDIA_PREFIX)
+      ? safelyDecodeUriComponent({ value: src.slice(APP_MEDIA_PREFIX.length).split(/[?#]/)[0] })
+      : undefined;
   }
 
   function resolve({ src }: { src: string }): string {

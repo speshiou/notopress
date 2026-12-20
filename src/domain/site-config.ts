@@ -39,6 +39,7 @@ export const SiteCloudflareConfigSchema = z.object({
     .regex(/^[a-z0-9][a-z0-9-]{0,62}$/, 'Cloudflare workerName must be a lowercase alphanumeric/hyphen name.')
     .optional(),
   accountId: z.string().trim().min(1).optional(),
+  customDomains: z.array(z.string().trim().min(1)).optional(),
   routes: z.array(z.string().trim().min(1)).optional(),
 });
 

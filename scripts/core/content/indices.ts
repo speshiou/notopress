@@ -23,7 +23,7 @@ import { buildRouteTable, composeFullSlug, type RewriteRule } from '../../../src
 import { findUnescapedWikilinksInTables, formatUnescapedTableWikilinkWarning } from '../../../src/lib/table-wikilinks';
 import { passthroughStageTimer, type StageTimer } from '../stage-timing';
 import { createBuildArtifact, type CollectBuildArtifact, type BuildArtifact } from './build-artifact';
-import { isGeneratedArtifactDirectory, isGeneratedSitemapPath } from './generated-paths';
+import { isGeneratedArtifactDirectory } from './generated-paths';
 import { compareStrings } from '../order';
 
 type Logger = Pick<typeof console, 'log' | 'warn' | 'error'>;
@@ -437,7 +437,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
         run: async () => ({
           publicFiles: excludeGeneratedFiles(
             (await deps.exists(publicBaseDir)) ? await deps.scanPublicFiles({ dir: publicBaseDir }) : []
-          ).filter((file) => !isGeneratedSitemapPath(file)).sort(),
+          ).sort(),
           contentAssetFiles: excludeGeneratedFiles(await deps.scanContentAssetFiles({ dir: contentDir })),
         }),
       });

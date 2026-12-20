@@ -57,7 +57,7 @@ describe('createIndexGenerator', () => {
               content: '# Home\nIntro text',
             }
           : { data: {}, content: '# Post\nPost excerpt' },
-      scanPublicFiles: vi.fn(async () => ['sitemap.xml', '_thumbnails/logo-320.webp']),
+      scanPublicFiles: vi.fn(async () => ['theme.css', '_thumbnails/logo-320.webp']),
       scanContentAssetFiles: vi.fn(async () => ['hero.png', '_thumbnails/hero-320.webp']),
       generateImageThumbnails,
       logger,
@@ -84,8 +84,8 @@ describe('createIndexGenerator', () => {
     expect(result.allIndices.get('blog')?.pages[0].publicSlug).toBe('blog/post');
     expect(JSON.parse(writes['vault/root.json'])).toMatchObject({
       directories: ['blog'],
-      publicFiles: [],
-      assetFiles: ['hero.png'],
+      publicFiles: ['theme.css'],
+      assetFiles: ['hero.png', 'theme.css'],
       responsiveImageWidths: { 'hero.png': [320, 640] },
       routes: {
         page: 'page',
