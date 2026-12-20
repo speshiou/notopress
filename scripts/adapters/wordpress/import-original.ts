@@ -35,11 +35,13 @@ export function createWordPressOriginalFetcher({ requestMedia, download }: {
       };
       const matches = media.filter((item) => sameImage(item.source_url)
         || Object.values(item.media_details?.sizes || {}).some((size) => sameImage(size.source_url)));
-      if (matches.length > 1) throw new Error(`Ambiguous WordPress media source: ${source}`);
-      const match = matches[0];
-      if (match) {
-        const original = match.media_details?.original_image;
-        originalUrls = [original ? new URL(encodeURIComponent(original), match.source_url).href : match.source_url];
+      const resolvedOriginals = [...new Set(matches.map((item) => {
+        const original = item.media_details?.original_image;
+        return original ? new URL(encodeURIComponent(original), item.source_url).href : item.source_url;
+      }))];
+      if (resolvedOriginals.length > 1) throw new Error(`Ambiguous WordPress media source: ${source}`);
+      if (resolvedOriginals.length === 1) {
+        originalUrls = resolvedOriginals;
       } else {
         // For external media WordPress has no metadata. Request the unsized source,
         // and never silently substitute a lower resolution thumbnail.

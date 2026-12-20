@@ -45,4 +45,31 @@ describe('WordPress original image fetching', () => {
     expect((await fetch({ source: `${source}?version=2`, candidates: [], hosted: false })).url).toBe(original);
   });
 
+  it('deduplicates duplicate media rows that resolve to the same original URL', async () => {
+    const download = vi.fn(async () => Buffer.from('original'));
+    const fetch = createWordPressOriginalFetcher({
+      requestMedia: async () => [
+        { source_url: original, media_details: { sizes: { medium: { source_url: source } } } },
+        { source_url: original, media_details: { sizes: { medium: { source_url: source } } } },
+      ],
+      download,
+    });
+    expect(await fetch({ source, candidates: [], hosted: false })).toMatchObject({ url: original });
+    expect(download).toHaveBeenCalledExactlyOnceWith(original);
+  });
+
+  it('fails when duplicate media rows resolve to different original URLs', async () => {
+    const fetch = createWordPressOriginalFetcher({
+      requestMedia: async () => [
+        { source_url: original, media_details: { sizes: { medium: { source_url: source } } } },
+        {
+          source_url: 'https://wordpress.example.com/uploads/image-2.jpg',
+          media_details: { sizes: { medium: { source_url: source } } },
+        },
+      ],
+      download: async () => Buffer.from('original'),
+    });
+    await expect(fetch({ source, candidates: [], hosted: false })).rejects.toThrow('Ambiguous WordPress media source');
+  });
+
 });
