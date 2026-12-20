@@ -4,7 +4,8 @@ const LOCALE_CODE_PATTERN = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/;
 const LOCALE_URL_PREFIX_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?$/;
 const RESERVED_URL_PREFIXES = new Set([
   'api',
-  '_next',
+  'assets',
+  'media',
   'wp-admin',
   'wp-json',
   'wp-content',

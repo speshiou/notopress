@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import path from 'path';
 import { RENDERED_DIR } from '../../../src/lib/constants';
-import { renderMarkdownContent } from '../../../src/lib/markdown';
-import { VaultDirectoryIndex, VaultRootIndex } from '../../../src/lib/vault';
+import { renderMarkdownDocument } from '../../../src/lib/markdown';
+import type { PageHeading, VaultDirectoryIndex, VaultRootIndex } from '../../../src/lib/vault';
 import { type NoteReferenceInput } from '../../../src/lib/note-links';
 import { isRouteWinner } from '../../../src/lib/rewrites';
 import { DEFAULT_CONTENT_ROOT, getRenderedContentHtmlPath } from '../../../src/lib/locales';
@@ -27,8 +27,14 @@ export type RenderedContentArtifact = {
   contentHash: string;
 };
 
+export type RenderedPageMetadata = {
+  widgets: readonly string[];
+  headings: readonly PageHeading[];
+};
+
 export type RenderedContentResult = {
   artifacts: readonly RenderedContentArtifact[];
+  pageMetadataBySlug: ReadonlyMap<string, RenderedPageMetadata>;
 };
 
 function buildPublicNoteReferences({
@@ -135,6 +141,7 @@ export async function generateRenderedContent({
   let renderedCount = 0;
   let changedCount = 0;
   const artifacts: RenderedContentArtifact[] = [];
+  const pageMetadataBySlug = new Map<string, RenderedPageMetadata>();
 
   for (const document of snapshot.documents) {
     const renderedRelPath = getRenderedContentPath({
@@ -157,7 +164,7 @@ export async function generateRenderedContent({
         return embeddedDocument.rawSource;
       },
     });
-    const html = await renderMarkdownContent({
+    const rendered = await renderMarkdownDocument({
       linkRules,
       markdown: document.markdown,
       sourceDirectory: document.directory,
@@ -174,6 +181,13 @@ export async function generateRenderedContent({
         mode: imageHost ? 'absolute' : 'app-relative',
       },
     });
+    const html = rendered.html;
+    if (rendered.widgets.length > 0 || rendered.headings.length > 0) {
+      pageMetadataBySlug.set(document.sourceSlug, {
+        widgets: rendered.widgets,
+        headings: rendered.headings,
+      });
+    }
     const artifact = createBuildArtifact({ path: renderedRelPath, content: html });
     artifacts.push({ path: artifact.path, contentHash: artifact.contentHash });
     collectArtifact?.({
@@ -204,5 +218,5 @@ export async function generateRenderedContent({
     logger.log(`${collectArtifact ? '[PLAN]' : '[DRY RUN]'} ${changedCount} of ${renderedCount} rendered HTML file(s) would change`);
   }
 
-  return { artifacts };
+  return { artifacts, pageMetadataBySlug };
 }

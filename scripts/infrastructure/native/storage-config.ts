@@ -1,16 +1,25 @@
 import type { Registry, Site } from '../../../src/domain/registry';
-import { env } from '../../../src/lib/env';
 import { StorageTargetSchema, type StorageTarget } from '../../core/storage/target';
+
+export type StorageEnvironment = {
+  S3_ENDPOINT?: string;
+  S3_ACCESS_KEY_ID?: string;
+  S3_SECRET_ACCESS_KEY?: string;
+};
 
 export type StorageConnection = {
   target: StorageTarget;
   credentials: { accessKeyId: string; secretAccessKey: string };
 };
 
-export function getStorageConnection({ site, registry, environment = env }: {
+export function getStorageConnection({
+  site,
+  registry,
+  environment = process.env,
+}: {
   site: Site;
   registry: Registry;
-  environment?: Pick<typeof env, 'S3_ENDPOINT' | 'S3_ACCESS_KEY_ID' | 'S3_SECRET_ACCESS_KEY'>;
+  environment?: StorageEnvironment;
 }): StorageConnection {
   const endpoint = site.endpoint || registry.endpoint || environment.S3_ENDPOINT;
   const accessKeyId = registry.accessKeyId || environment.S3_ACCESS_KEY_ID;

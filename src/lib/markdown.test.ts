@@ -44,7 +44,7 @@ describe("createMarkdownRenderer", () => {
       assetFiles: ["image.png"],
     });
     expect(html).toContain('<figure class="image-figure">');
-    expect(html).toContain('<img src="/api/vault-public/_thumbnails/image-320.webp" style="max-width: 100%;" alt="My Alt Text"');
+    expect(html).toContain('<img src="/media/_thumbnails/image-320.webp" style="max-width: 100%;" alt="My Alt Text"');
     expect(html).toContain('<figcaption>My Alt Text</figcaption></figure>');
   });
 
@@ -67,8 +67,8 @@ describe("createMarkdownRenderer", () => {
       assetFiles: ["attachments/Pasted image example.png"],
     });
 
-    expect(html).toContain('src="/api/vault-public/_thumbnails/attachments/Pasted%20image%20example-320.webp"');
-    expect(html).toContain('srcset="/api/vault-public/_thumbnails/attachments/Pasted%20image%20example-320.webp 320w"');
+    expect(html).toContain('src="/media/_thumbnails/attachments/Pasted%20image%20example-320.webp"');
+    expect(html).toContain('srcset="/media/_thumbnails/attachments/Pasted%20image%20example-320.webp 320w"');
   });
 
   it("uses the generated widths recorded for each source asset", async () => {
@@ -80,8 +80,8 @@ describe("createMarkdownRenderer", () => {
       responsiveImageWidths: { "attachments/products/example.png": [128] },
     });
 
-    expect(html).toContain('src="/api/vault-public/_thumbnails/attachments/products/example-128.webp"');
-    expect(html).toContain('srcset="/api/vault-public/_thumbnails/attachments/products/example-128.webp 128w"');
+    expect(html).toContain('src="/media/_thumbnails/attachments/products/example-128.webp"');
+    expect(html).toContain('srcset="/media/_thumbnails/attachments/products/example-128.webp 128w"');
     expect(html).toContain('sizes="(max-width: 128px) 100vw, 128px"');
     expect(html).not.toContain("-320.webp");
     expect(html).not.toContain("-640.webp");
@@ -134,7 +134,7 @@ describe("createMarkdownRenderer", () => {
       },
     });
 
-    expect(html).toContain('src="/api/vault-public/attachments/status.gif"');
+    expect(html).toContain('src="/media/attachments/status.gif"');
     expect(html).not.toContain("srcset=");
     expect(html).not.toContain("_thumbnails");
   });
@@ -289,7 +289,7 @@ describe("createMarkdownRenderer", () => {
     });
     expect(html).toContain("<p>Some text before</p>");
     expect(html).toContain('<figure class="image-figure">');
-    expect(html).toContain('<img src="/api/vault-public/_thumbnails/image-320.webp" style="max-width: 100%;" alt="My Alt Text"');
+    expect(html).toContain('<img src="/media/_thumbnails/image-320.webp" style="max-width: 100%;" alt="My Alt Text"');
     expect(html).toContain("<p>Some text after</p>");
   });
 
@@ -301,7 +301,7 @@ describe("createMarkdownRenderer", () => {
       assetFiles: ["image.png"],
     });
     expect(html).toContain('<figure class="image-figure">');
-    expect(html).toContain('<img src="/api/vault-public/_thumbnails/image-320.webp" style="max-width: 100%;" alt="My Alt Text"');
+    expect(html).toContain('<img src="/media/_thumbnails/image-320.webp" style="max-width: 100%;" alt="My Alt Text"');
     expect(html).toContain('<figcaption>My Alt Text</figcaption></figure>');
   });
 
@@ -313,7 +313,7 @@ describe("createMarkdownRenderer", () => {
       assetFiles: ["image.png"],
     });
     expect(html).toContain('<figure class="image-figure">');
-    expect(html).toContain('<img src="/api/vault-public/_thumbnails/image-320.webp" style="max-width: 100%;" alt="My Alt Text"');
+    expect(html).toContain('<img src="/media/_thumbnails/image-320.webp" style="max-width: 100%;" alt="My Alt Text"');
     expect(html).toContain('<figcaption>This is my <a href="https://example.com">caption link</a> text.</figcaption></figure>');
     expect(html).not.toContain('<p><em>This is my');
   });
@@ -331,12 +331,12 @@ describe("createMarkdownRenderer", () => {
     const wikilinkImageHtml = await render("![[map.png]]\n*Map caption.*");
 
     expect(wikilinkImageHtml).toBe(markdownImageHtml);
-    expect(markdownImageHtml).toContain('srcset="/api/vault-public/_thumbnails/attachments/map-320.webp 320w"');
+    expect(markdownImageHtml).toContain('srcset="/media/_thumbnails/attachments/map-320.webp 320w"');
 
     const markdownImageBlock = serializeHtmlToWordPressBlocks(markdownImageHtml);
     const wikilinkImageBlock = serializeHtmlToWordPressBlocks(wikilinkImageHtml);
     expect(wikilinkImageBlock).toBe(markdownImageBlock);
-    expect(markdownImageBlock).toContain('<img src="/api/vault-public/_thumbnails/attachments/map-320.webp" alt="" />');
+    expect(markdownImageBlock).toContain('<img src="/media/_thumbnails/attachments/map-320.webp" alt="" />');
     expect(markdownImageBlock).not.toContain("srcset=");
   });
 });

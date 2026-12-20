@@ -1419,7 +1419,7 @@ describe('WordPress Deployment Library', () => {
       });
       global.fetch = mockFetch;
       const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-      let output = '';
+      let output: string;
 
       try {
         await importFromWordPress({

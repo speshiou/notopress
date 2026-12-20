@@ -145,5 +145,5 @@ export function getAssetUrl({
   if (mode === 'absolute') {
     throw new Error('imageHost is required for absolute asset URLs.');
   }
-  return `/api/vault-public/${cleanPath}`;
+  return `/media/${cleanPath}`;
 }

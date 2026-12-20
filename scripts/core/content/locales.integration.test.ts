@@ -6,7 +6,6 @@ import type { SiteLocales } from '../../../src/domain/locales';
 import { generateIndices } from './indices';
 import { buildContentSnapshot } from './content-snapshot';
 import { generateRenderedContent } from './rendered-content';
-import { generateSitemaps } from './sitemaps';
 import { selectDistributionArtifacts } from '../storage/distribution';
 import type { BuildArtifact } from './build-artifact';
 
@@ -82,7 +81,7 @@ describe('multi-root locale build pipeline', () => {
     };
     const artifacts: BuildArtifact[] = [];
 
-    const { rootContentIndex, vaultRootIndex, allIndices } = await generateIndices({
+    const { vaultRootIndex, allIndices } = await generateIndices({
       vaultPath,
       thumbnailSizes: [640],
       rewrites: [{ source: 'guides/:path*', destination: '/:path*' }],
@@ -133,20 +132,6 @@ describe('multi-root locale build pipeline', () => {
     const zhHtml = artifacts.find((a) => a.path === '_rendered/content/guides/first-guide.html');
     const zhHtmlText = zhHtml ? Buffer.from(await zhHtml.read()).toString('utf8') : '';
     expect(zhHtmlText).toContain('href="/first-guide"');
-
-    await generateSitemaps({
-      vaultPath,
-      domain: 'example.com',
-      rootContentIndex,
-      allIndices,
-      routes: vaultRootIndex.routes,
-      dryRun: true,
-      collectArtifact: (artifact) => { artifacts.push(artifact); },
-    });
-
-    const enSitemap = artifacts.find((a) => a.path === 'public/locales/en/guides/sitemap.xml');
-    const enSitemapText = enSitemap ? Buffer.from(await enSitemap.read()).toString('utf8') : '';
-    expect(enSitemapText).toContain('https://example.com/en/first-guide');
 
     const distribution = selectDistributionArtifacts({
       generatedArtifacts: artifacts,

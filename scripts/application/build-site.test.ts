@@ -34,8 +34,9 @@ describe('portable prepared native builds', () => {
       expect(firstBuild.generatedArtifacts.map(({ path, size, contentHash }) => ({ path, size, contentHash })))
         .toEqual(secondBuild.generatedArtifacts.map(({ path, size, contentHash }) => ({ path, size, contentHash })));
       expect(firstBuild.generatedArtifacts.map((artifact) => artifact.path)).toEqual(expect.arrayContaining([
-        'root.json', 'content/index.json', '_rendered/content/article.html', 'public/sitemap.xml',
+        'root.json', 'content/index.json', '_rendered/content/article.html',
       ]));
+      expect(firstBuild.generatedArtifacts.some((artifact) => artifact.path === 'public/sitemap.xml')).toBe(false);
       expect(firstBuild.generatedArtifacts.some((artifact) => artifact.path === 'AGENTS.md')).toBe(false);
       const renderedArticle = firstBuild.generatedArtifacts.find((artifact) => artifact.path === '_rendered/content/article.html');
       expect(renderedArticle).toBeDefined();

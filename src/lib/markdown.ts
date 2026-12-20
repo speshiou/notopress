@@ -7,13 +7,18 @@ import { applyLinkRules } from './link-rules';
 import { getAssetUrl, getResponsiveImageAttributes, normalizeThumbnailSizes, type AssetUrlConfig } from "./responsive-images";
 import { isExternalOrInlineAsset, resolveMarkdownImagePaths, type ResolveImageAlias } from "./local-images";
 import { createNoteReferenceResolver, parseWikilinkContent, type NoteReference } from "./note-links";
+import { parseWidgetBlock, renderWidgetPlaceholderHtml } from "./widgets";
+import type { PageHeading } from "./vault";
 
 export type MarkdownNode = {
-  type: "root" | "paragraph" | "image" | "image-figure" | "element" | "text" | "html" | (string & {});
+  type: "root" | "paragraph" | "image" | "image-figure" | "element" | "text" | "html" | "code" | "heading" | (string & {});
   url?: string;
   alt?: string;
   title?: string;
   value?: string;
+  lang?: string | null;
+  meta?: string | null;
+  depth?: number;
   tagName?: string;
   properties?: Record<string, string | number | boolean>;
   data?: {
@@ -40,10 +45,29 @@ export type MarkdownRendererDeps = {
 
 export type FigureProperties = { class?: string; style?: string };
 
+export type RenderedMarkdownDocument = {
+  html: string;
+  widgets: string[];
+  headings: PageHeading[];
+};
+
+const CODE_SPAN_OR_FENCE_PATTERN = /(^|\n)([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t]*\3[ \t]*(?=\n|$)|$)|`[^`\n]+`/g;
+
+function transformOutsideCode(markdown: string, transform: (segment: string) => string): string {
+  const placeholders: string[] = [];
+  const masked = markdown.replace(CODE_SPAN_OR_FENCE_PATTERN, (match) => {
+    const token = `\uE000NOTOPRESS_CODE_${placeholders.length}\uE001`;
+    placeholders.push(match);
+    return token;
+  });
+  const transformed = transform(masked);
+  return transformed.replace(/\uE000NOTOPRESS_CODE_(\d+)\uE001/g, (_match, index) => placeholders[Number(index)] ?? '');
+}
+
 export function ensureImageBlockSeparation(markdown: string): string {
-  // Matches markdown images that occupy a single line on their own (with optional spaces/tabs)
-  // E.g., `![alt](url)` or standard markdown links
-  return markdown.replace(/(?:^|\n)([ \t]*!\[[^\]]*\]\([^)]+\)[ \t]*)(?=\n|$)/g, '\n\n$1\n\n');
+  return transformOutsideCode(markdown, (segment) =>
+    segment.replace(/(?:^|\n)([ \t]*!\[[^\]]*\]\([^)]+\)[ \t]*)(?=\n|$)/g, '\n\n$1\n\n')
+  );
 }
 
 function escapeHtmlAttribute(value: string): string {
@@ -86,6 +110,110 @@ export function wrapTablesInFigures(
     }
   );
 }
+
+function extractNodePlainText(node: MarkdownNode): string {
+  if (typeof node.value === 'string' && (node.type === 'text' || node.type === 'inlineCode')) {
+    return node.value;
+  }
+  if (Array.isArray(node.children)) {
+    return node.children.map(extractNodePlainText).join('');
+  }
+  return '';
+}
+
+function slugifyHeading(text: string): string {
+  const normalized = text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return normalized || 'section';
+}
+
+function applyWidgetBlocks({
+  tree,
+  collectedWidgets,
+}: {
+  tree: MarkdownNode;
+  collectedWidgets: Set<string>;
+}) {
+  function visit(node: MarkdownNode) {
+    if (!node.children) return;
+    for (let index = 0; index < node.children.length; index += 1) {
+      const child = node.children[index];
+      if (child.type === 'code' && typeof child.lang === 'string' && child.lang.toLowerCase().startsWith('widget:')) {
+        const widgetName = child.lang.slice('widget:'.length);
+        const parsed = parseWidgetBlock({ name: widgetName, body: child.value ?? '' });
+        collectedWidgets.add(parsed.name);
+        node.children[index] = {
+          type: 'html',
+          value: renderWidgetPlaceholderHtml(parsed),
+        };
+        continue;
+      }
+      visit(child);
+    }
+  }
+  visit(tree);
+}
+
+function applyHeadingIds({
+  tree,
+  collectedHeadings,
+}: {
+  tree: MarkdownNode;
+  collectedHeadings: PageHeading[];
+}) {
+  const seenCounts = new Map<string, number>();
+
+  function visit(node: MarkdownNode) {
+    if (node.type === 'heading' && typeof node.depth === 'number' && node.depth >= 2 && node.depth <= 3) {
+      const text = extractNodePlainText(node).trim();
+      if (text) {
+        const baseId = slugifyHeading(text);
+        const count = seenCounts.get(baseId) ?? 0;
+        seenCounts.set(baseId, count + 1);
+        const id = count === 0 ? baseId : `${baseId}-${count + 1}`;
+        node.data = {
+          ...node.data,
+          hProperties: {
+            ...node.data?.hProperties,
+            id,
+          },
+        };
+        collectedHeadings.push({ depth: node.depth, text, id });
+      }
+    }
+    if (node.children) {
+      for (const child of node.children) {
+        visit(child);
+      }
+    }
+  }
+
+  visit(tree);
+}
+
+export type RenderMarkdownOptions = {
+  markdown: string;
+  linkRules?: readonly LinkRule[];
+  thumbnailSizes: readonly number[];
+  assetFiles?: readonly string[];
+  sourceDirectory?: string;
+  sourceRoot?: string;
+  preferredLocale?: string;
+  resolveImageAlias?: ResolveImageAlias;
+  publicFiles?: readonly string[];
+  responsiveImageWidths?: Readonly<Record<string, readonly number[]>>;
+  getFigureProperties?: (largestWidth: number) => FigureProperties;
+  getTableFigureProperties?: () => FigureProperties;
+  noteReferences?: readonly NoteReference[];
+  assetUrlConfig?: AssetUrlConfig;
+  enableWidgets?: boolean;
+  enableHeadings?: boolean;
+};
 
 export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
   function applyResponsiveImages({
@@ -269,14 +397,28 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
     responsiveImageWidths,
     getFigureProperties,
     assetUrlConfig,
+    enableWidgets = false,
+    enableHeadings = false,
+    collectedWidgets,
+    collectedHeadings,
   }: {
     thumbnailSizes: readonly number[];
     responsiveImageWidths?: Readonly<Record<string, readonly number[]>>;
     getFigureProperties?: (largestWidth: number) => FigureProperties;
     assetUrlConfig?: AssetUrlConfig;
+    enableWidgets?: boolean;
+    enableHeadings?: boolean;
+    collectedWidgets?: Set<string>;
+    collectedHeadings?: PageHeading[];
   }): Plugin<[], MarkdownNode> {
     return function transformResponsiveImages() {
       return function transformer(tree: MarkdownNode) {
+        if (enableWidgets && collectedWidgets) {
+          applyWidgetBlocks({ tree, collectedWidgets });
+        }
+        if (enableHeadings && collectedHeadings) {
+          applyHeadingIds({ tree, collectedHeadings });
+        }
         applyResponsiveImages({
           tree,
           thumbnailSizes,
@@ -288,10 +430,8 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
     };
   }
 
-  return {
-    applyResponsiveImages,
-    responsiveImagePlugin,
-    renderMarkdownContent({
+  async function renderMarkdownDocument(options: RenderMarkdownOptions): Promise<RenderedMarkdownDocument> {
+    const {
       markdown,
       thumbnailSizes,
       assetFiles,
@@ -306,35 +446,49 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
       noteReferences,
       assetUrlConfig,
       linkRules,
-    }: {
-      markdown: string;
-      linkRules?: readonly LinkRule[];
-      thumbnailSizes: readonly number[];
-      assetFiles?: readonly string[];
-      sourceDirectory?: string;
-      sourceRoot?: string;
-      preferredLocale?: string;
-      resolveImageAlias?: ResolveImageAlias;
-      publicFiles?: readonly string[];
-      responsiveImageWidths?: Readonly<Record<string, readonly number[]>>;
-      getFigureProperties?: (largestWidth: number) => FigureProperties;
-      getTableFigureProperties?: () => FigureProperties;
-      noteReferences?: readonly NoteReference[];
-      assetUrlConfig?: AssetUrlConfig;
-    }): Promise<string> {
-      const availableFiles = assetFiles || publicFiles;
-      let preprocessed = preprocessWikilinks(markdown, availableFiles || [], noteReferences, preferredLocale);
-      preprocessed = availableFiles ? resolveMarkdownImagePaths({ markdown: preprocessed, availableFiles, sourceDirectory, sourceRoot, resolveImageAlias }) : preprocessed;
-      preprocessed = ensureImageBlockSeparation(preprocessed);
-      return deps.processMarkdown({
-        markdown: preprocessed,
-        plugin: responsiveImagePlugin({
-          thumbnailSizes,
-          responsiveImageWidths,
-          getFigureProperties,
-          assetUrlConfig,
-        }),
-      }).then((htmlContent) => applyLinkRules({ html: wrapTablesInFigures(htmlContent, getTableFigureProperties), linkRules }));
+      enableWidgets = true,
+      enableHeadings = true,
+    } = options;
+    const collectedWidgets = new Set<string>();
+    const collectedHeadings: PageHeading[] = [];
+    const availableFiles = assetFiles || publicFiles;
+    let preprocessed = preprocessWikilinks(markdown, availableFiles || [], noteReferences, preferredLocale);
+    preprocessed = availableFiles
+      ? transformOutsideCode(preprocessed, (segment) =>
+          resolveMarkdownImagePaths({ markdown: segment, availableFiles, sourceDirectory, sourceRoot, resolveImageAlias })
+        )
+      : preprocessed;
+    preprocessed = ensureImageBlockSeparation(preprocessed);
+    const htmlContent = await deps.processMarkdown({
+      markdown: preprocessed,
+      plugin: responsiveImagePlugin({
+        thumbnailSizes,
+        responsiveImageWidths,
+        getFigureProperties,
+        assetUrlConfig,
+        enableWidgets,
+        enableHeadings,
+        collectedWidgets,
+        collectedHeadings,
+      }),
+    });
+    return {
+      html: applyLinkRules({ html: wrapTablesInFigures(htmlContent, getTableFigureProperties), linkRules }),
+      widgets: [...collectedWidgets].sort(),
+      headings: collectedHeadings,
+    };
+  }
+
+  return {
+    applyResponsiveImages,
+    responsiveImagePlugin,
+    renderMarkdownDocument,
+    renderMarkdownContent(options: RenderMarkdownOptions): Promise<string> {
+      return renderMarkdownDocument({
+        ...options,
+        enableWidgets: options.enableWidgets ?? false,
+        enableHeadings: options.enableHeadings ?? false,
+      }).then((result) => result.html);
     },
   };
 }
@@ -362,40 +516,42 @@ function preprocessWikilinksOnce(
   noteReferences: readonly NoteReference[],
   preferredLocale?: string
 ): string {
-  const noteResolver = createNoteReferenceResolver({ notes: noteReferences, preferredLocale });
-  const embedRegex = /!\[\[([^\]]+)\]\]/g;
-  const linkRegex = /(^|[^!])\[\[([^\]]+)\]\]/g;
+  return transformOutsideCode(markdown, (segment) => {
+    const noteResolver = createNoteReferenceResolver({ notes: noteReferences, preferredLocale });
+    const embedRegex = /!\[\[([^\]]+)\]\]/g;
+    const linkRegex = /(^|[^!])\[\[([^\]]+)\]\]/g;
 
-  const withEmbeds = markdown.replace(embedRegex, (match, content) => {
-    const { target } = parseWikilinkContent({ content });
-    const normalizedFilename = target.toLowerCase();
-    const resolvedPath = availableFiles.find((file) => {
-      const normalizedFile = file.toLowerCase();
-      const base = file.split('/').pop()?.toLowerCase();
-      return normalizedFile === normalizedFilename || normalizedFile.endsWith(`/${normalizedFilename}`) || base === normalizedFilename;
+    const withEmbeds = segment.replace(embedRegex, (match, content) => {
+      const { target } = parseWikilinkContent({ content });
+      const normalizedFilename = target.toLowerCase();
+      const resolvedPath = availableFiles.find((file) => {
+        const normalizedFile = file.toLowerCase();
+        const base = file.split('/').pop()?.toLowerCase();
+        return normalizedFile === normalizedFilename || normalizedFile.endsWith(`/${normalizedFilename}`) || base === normalizedFilename;
+      });
+
+      if (resolvedPath) {
+        const alt = getImageAltFromWikilinkContent({ content });
+        return `![${alt}](</${resolvedPath}>)`;
+      }
+
+      const noteReference = noteResolver.resolve({ target });
+      if (noteReference?.content) {
+        return `\n\n${noteReference.content.trim()}\n\n`;
+      }
+
+      return match;
     });
 
-    if (resolvedPath) {
-      const alt = getImageAltFromWikilinkContent({ content });
-      return `![${alt}](</${resolvedPath}>)`;
-    }
+    return withEmbeds.replace(linkRegex, (match, prefix, content) => {
+      const { target, label } = parseWikilinkContent({ content });
+      const noteReference = noteResolver.resolve({ target });
+      if (!noteReference || noteReference.linkable === false) {
+        return match;
+      }
 
-    const noteReference = noteResolver.resolve({ target });
-    if (noteReference?.content) {
-      return `\n\n${noteReference.content.trim()}\n\n`;
-    }
-
-    return match;
-  });
-
-  return withEmbeds.replace(linkRegex, (match, prefix, content) => {
-    const { target, label } = parseWikilinkContent({ content });
-    const noteReference = noteResolver.resolve({ target });
-    if (!noteReference || noteReference.linkable === false) {
-      return match;
-    }
-
-    return `${prefix}[${label || noteReference.title}](${noteReference.href})`;
+      return `${prefix}[${label || noteReference.title}](${noteReference.href})`;
+    });
   });
 }
 
@@ -433,4 +589,5 @@ const defaultMarkdownRenderer = createMarkdownRenderer({
 
 export const responsiveImagePlugin = defaultMarkdownRenderer.responsiveImagePlugin;
 export const applyResponsiveImages = defaultMarkdownRenderer.applyResponsiveImages;
+export const renderMarkdownDocument = defaultMarkdownRenderer.renderMarkdownDocument;
 export const renderMarkdownContent = defaultMarkdownRenderer.renderMarkdownContent;

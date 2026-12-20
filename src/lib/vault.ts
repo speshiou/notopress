@@ -1,15 +1,15 @@
-import { z } from "zod";
-import { getFileFromS3 } from "./s3";
-import { INDEX_SLUG, ROOT_JSON } from "./constants";
-import { createCache } from "./cache";
-import { ContentTaxonomiesSchema } from "../domain/content-metadata";
-import { SiteLocalesSchema, type SiteLocales } from "../domain/locales";
+import { z } from 'zod';
+import { isSafeAssetPath } from '../domain/asset-path';
+import { ContentTaxonomiesSchema } from '../domain/content-metadata';
+import { SiteLocalesSchema, type SiteLocales } from '../domain/locales';
+import { SitePresentationSchema } from '../domain/site-config';
+import { INDEX_JSON, INDEX_SLUG, NOTOPRESS_DIR, RENDERED_DIR, ROOT_JSON } from './constants';
 import {
   getDirectoryIndexFilePath,
   getRenderedContentHtmlPath,
   listLocaleEntries,
   splitLocaleSourceSlug,
-} from "./locales";
+} from './locales';
 import {
   composeFullSlug,
   findPublicSlugForFullSlug,
@@ -18,7 +18,14 @@ import {
   isRouteWinner,
   splitFullSlug,
   toPublicSlug,
-} from "./rewrites";
+} from './rewrites';
+import type { VaultStorage, VaultStorageObject } from './storage';
+
+export const PageHeadingSchema = z.object({
+  depth: z.number().int().min(1).max(6),
+  text: z.string(),
+  id: z.string(),
+});
 
 export const PageMetadataSchema = z.object({
   title: z.string(),
@@ -30,6 +37,9 @@ export const PageMetadataSchema = z.object({
   date: z.string(),
   updatedAt: z.string().optional(),
   excerpt: z.string(),
+  description: z.string().optional(),
+  widgets: z.array(z.string()).optional(),
+  headings: z.array(PageHeadingSchema).optional(),
   ...ContentTaxonomiesSchema.shape,
 });
 
@@ -39,6 +49,7 @@ export const VaultDirectoryIndexSchema = z.object({
 });
 
 export const VaultRootIndexSchema = VaultDirectoryIndexSchema.extend({
+  ...SitePresentationSchema.shape,
   directories: z.array(z.string()),
   publicFiles: z.array(z.string()),
   assetFiles: z.array(z.string()).optional(),
@@ -49,6 +60,7 @@ export const VaultRootIndexSchema = VaultDirectoryIndexSchema.extend({
   translations: z.record(z.string(), z.record(z.string(), z.string())).optional(),
 });
 
+export type PageHeading = z.infer<typeof PageHeadingSchema>;
 export type PageMetadata = z.infer<typeof PageMetadataSchema>;
 export type VaultDirectoryIndex = z.infer<typeof VaultDirectoryIndexSchema>;
 export type VaultRootIndex = z.infer<typeof VaultRootIndexSchema>;
@@ -56,66 +68,68 @@ export type VaultIndex = VaultDirectoryIndex | VaultRootIndex;
 
 export type VaultContent =
   | {
-      type: "html";
+      type: 'html';
       renderedHtml: string;
       matchedSlug: string;
       metadata: PageMetadata;
+      rootIndex: VaultRootIndex;
       translations?: Readonly<Record<string, string>>;
       defaultLocale?: string;
     }
-  | { type: "collection"; pages: PageMetadata[]; requestedSlug: string; locale?: string }
-  | { type: "asset"; filePath: string }
-  | { type: "redirect"; href: string };
+  | {
+      type: 'collection';
+      pages: PageMetadata[];
+      requestedSlug: string;
+      rootIndex: VaultRootIndex;
+      locale?: string;
+    }
+  | { type: 'asset'; filePath: string }
+  | { type: 'redirect'; href: string };
 
 export type VaultConfig = {
-  bucketName: string;
+  storage: VaultStorage;
   vaultRoot: string;
+  cache?: Map<string, VaultIndex | null>;
 };
 
-// Cache for multiple indices
-const indexCache = createCache<VaultIndex>(60 * 1000, 5 * 1000);
-
-/**
- * Clears the internal vault index cache. Useful for testing or manual resets.
- */
-export function clearVaultCache() {
-  indexCache.clear();
-}
 async function fetchIndex<T extends VaultIndex>(
   config: VaultConfig,
   cacheKey: string,
   fileName: string,
   schema: z.ZodType<T>
 ): Promise<T | null> {
-  const fullCacheKey = `${config.bucketName}:${config.vaultRoot}:${cacheKey}`;
-  const cached = indexCache.get(fullCacheKey);
-  
-  if (cached !== undefined) {
-    return cached as T | null;
+  const fullCacheKey = `${config.vaultRoot}:${cacheKey}`;
+  if (config.cache?.has(fullCacheKey)) {
+    return (config.cache.get(fullCacheKey) as T | null | undefined) ?? null;
+  }
+
+  let raw: string | null;
+  try {
+    raw = await config.storage.getText(`${config.vaultRoot}/${fileName}`);
+  } catch (error) {
+    console.warn(JSON.stringify({ message: 'vault index storage read failed', fileName, vaultRoot: config.vaultRoot, error: error instanceof Error ? error.message : String(error) }));
+    return null;
+  }
+
+  if (raw === null) {
+    config.cache?.set(fullCacheKey, null);
+    return null;
   }
 
   try {
-    const indexRaw = await getFileFromS3(config.bucketName, `${config.vaultRoot}/${fileName}`);
-    const index = schema.parse(JSON.parse(indexRaw));
-    indexCache.set(fullCacheKey, index);
-    return index;
+    const parsed = schema.parse(JSON.parse(raw));
+    config.cache?.set(fullCacheKey, parsed);
+    return parsed;
   } catch (error) {
-    console.warn(`Failed to fetch index "${fileName}" for ${config.vaultRoot}:`, error);
-    indexCache.set(fullCacheKey, null);
+    console.warn(JSON.stringify({ message: 'vault index parse failed', fileName, vaultRoot: config.vaultRoot, error: error instanceof Error ? error.message : String(error) }));
     return null;
   }
 }
 
-/**
- * Fetches the master sitemap index (root.json).
- */
 export async function fetchRootIndex(config: VaultConfig): Promise<VaultRootIndex | null> {
-  return fetchIndex(config, "ROOT", ROOT_JSON, VaultRootIndexSchema);
+  return fetchIndex(config, 'ROOT', ROOT_JSON, VaultRootIndexSchema);
 }
 
-/**
- * Fetches a directory-level index (content/.../index.json or <localeRoot>/.../index.json).
- */
 export async function fetchDirectoryIndex(
   config: VaultConfig,
   subPath: string,
@@ -134,7 +148,8 @@ async function fetchRenderedHtml(
   const { sourceRoot, localeRelativeSlug } = splitLocaleSourceSlug({ sourceSlug: fullSlug, locales });
   const htmlPath = getRenderedContentHtmlPath({ sourceRoot, localeRelativeSlug });
   try {
-    return await getFileFromS3(config.bucketName, `${config.vaultRoot}/${htmlPath}`);
+    const content = await config.storage.getText(`${config.vaultRoot}/${htmlPath}`);
+    return content === null ? undefined : content;
   } catch {
     return undefined;
   }
@@ -149,20 +164,21 @@ async function loadHtmlPage({
   config: VaultConfig;
   fullSlug: string;
   metadata: PageMetadata;
-  rootIndex?: VaultRootIndex;
-}): Promise<Extract<VaultContent, { type: "html" }> | null> {
-  const renderedHtml = await fetchRenderedHtml(config, fullSlug, rootIndex?.locales);
+  rootIndex: VaultRootIndex;
+}): Promise<Extract<VaultContent, { type: 'html' }> | null> {
+  const renderedHtml = await fetchRenderedHtml(config, fullSlug, rootIndex.locales);
   if (renderedHtml === undefined) return null;
   const translations = metadata.translationKey
-    ? rootIndex?.translations?.[metadata.translationKey]
+    ? rootIndex.translations?.[metadata.translationKey]
     : undefined;
   return {
-    type: "html",
+    type: 'html',
     renderedHtml,
     matchedSlug: fullSlug,
     metadata,
+    rootIndex,
     ...(translations ? { translations } : {}),
-    ...(rootIndex?.locales?.default ? { defaultLocale: rootIndex.locales.default } : {}),
+    ...(rootIndex.locales?.default ? { defaultLocale: rootIndex.locales.default } : {}),
   };
 }
 
@@ -211,41 +227,80 @@ function collectionPagesForDirectory({
   });
 }
 
+export function isAllowedVaultAssetPath(filePath: string): boolean {
+  if (!isSafeAssetPath(filePath)) return false;
+  const segments = filePath.split('/');
+  const firstSegment = segments[0];
+  const lastSegment = segments[segments.length - 1];
+  if (!firstSegment || !lastSegment) return false;
+  if (firstSegment === RENDERED_DIR || firstSegment === NOTOPRESS_DIR || firstSegment === '.git') return false;
+  if (segments.some((segment) => segment === '.git' || segment === NOTOPRESS_DIR || segment === '.DS_Store')) return false;
+  if (lastSegment === ROOT_JSON || lastSegment === INDEX_JSON || /\.md$/i.test(lastSegment)) return false;
+  return true;
+}
+
+export async function resolveVaultAsset({
+  config,
+  filePath,
+}: {
+  config: VaultConfig;
+  filePath: string;
+}): Promise<{ key: string; object: VaultStorageObject } | null> {
+  const normalized = filePath.replace(/^\/+/, '');
+  if (!isAllowedVaultAssetPath(normalized) || !config.storage.getObject) {
+    return null;
+  }
+  const candidateKeys = [
+    `${config.vaultRoot}/public/${normalized}`,
+    `${config.vaultRoot}/content/${normalized}`,
+  ];
+  for (const key of candidateKeys) {
+    const object = await config.storage.getObject(key);
+    if (object) {
+      return { key, object };
+    }
+  }
+  return null;
+}
+
 /**
  * Resolves a request by jumping directly to the correct index using the master directory map.
  */
 export async function resolveVaultRequest(config: VaultConfig, slugArray?: string[]): Promise<VaultContent | null> {
+  const requestConfig: VaultConfig = config.cache ? config : { ...config, cache: new Map() };
   const segments = slugArray?.filter(Boolean) || [];
-  const requestedSlug = segments.join("/") || INDEX_SLUG;
+  const requestedSlug = segments.join('/') || INDEX_SLUG;
 
-  const rootIndex = await fetchRootIndex(config);
+  const rootIndex = await fetchRootIndex(requestConfig);
   if (!rootIndex) return null;
 
   if (segments.length > 0 && rootIndex.publicFiles.includes(requestedSlug)) {
-    return { type: "asset", filePath: requestedSlug };
+    return { type: 'asset', filePath: requestedSlug };
   }
 
   if (hasVaultRoutes({ routes: rootIndex.routes })) {
     const routes = rootIndex.routes || {};
     const redirectPublicSlug = findPublicSlugForFullSlug({ routes, fullSlug: requestedSlug });
     if (redirectPublicSlug && redirectPublicSlug !== requestedSlug) {
-      return { type: "redirect", href: getNoteHref({ publicSlug: redirectPublicSlug }) };
+      return { type: 'redirect', href: getNoteHref({ publicSlug: redirectPublicSlug }) };
     }
 
     const routedFullSlug = routes[requestedSlug];
     if (routedFullSlug) {
-      const metadata = await loadPageMetadata({ config, rootIndex, fullSlug: routedFullSlug });
+      const metadata = await loadPageMetadata({ config: requestConfig, rootIndex, fullSlug: routedFullSlug });
       if (!metadata) {
         return null;
       }
-      return loadHtmlPage({ config, fullSlug: routedFullSlug, metadata, rootIndex });
+      return loadHtmlPage({ config: requestConfig, fullSlug: routedFullSlug, metadata, rootIndex });
     }
 
     const localeEntry = listLocaleEntries({ locales: rootIndex.locales }).find(
       (entry) => !entry.isDefault && (requestedSlug === entry.urlPrefix || requestedSlug.startsWith(`${entry.urlPrefix}/`))
     );
     const publicDirectories = rootIndex.publicDirectories || [];
-    const isPublicDirectory = publicDirectories.includes(requestedSlug) || requestedSlug === INDEX_SLUG || Boolean(localeEntry && requestedSlug === localeEntry.urlPrefix);
+    const isPublicDirectory = publicDirectories.includes(requestedSlug)
+      || requestedSlug === INDEX_SLUG
+      || Boolean(localeEntry && requestedSlug === localeEntry.urlPrefix);
     if (!isPublicDirectory) {
       return null;
     }
@@ -254,8 +309,8 @@ export async function resolveVaultRequest(config: VaultConfig, slugArray?: strin
       ? (requestedSlug === localeEntry.urlPrefix
         ? localeEntry.path
         : `${localeEntry.path}/${requestedSlug.slice(localeEntry.urlPrefix.length + 1)}`)
-      : (requestedSlug === INDEX_SLUG ? "" : requestedSlug);
-    const dirIndex = await fetchDirectoryIndex(config, targetDir, rootIndex.locales);
+      : (requestedSlug === INDEX_SLUG ? '' : requestedSlug);
+    const dirIndex = await fetchDirectoryIndex(requestConfig, targetDir, rootIndex.locales);
     if (!dirIndex) {
       return null;
     }
@@ -265,68 +320,73 @@ export async function resolveVaultRequest(config: VaultConfig, slugArray?: strin
       const fullPath = composeFullSlug({ directory: targetDir, slug: INDEX_SLUG });
       const indexPublicSlug = indexMatch.publicSlug ?? toPublicSlug({ fullSlug: fullPath });
       if (!routes[requestedSlug] && isRouteWinner({ routes, publicSlug: indexPublicSlug, fullSlug: fullPath })) {
-        return loadHtmlPage({ config, fullSlug: fullPath, metadata: indexMatch, rootIndex });
+        return loadHtmlPage({ config: requestConfig, fullSlug: fullPath, metadata: indexMatch, rootIndex });
       }
     }
 
     return {
-      type: "collection",
+      type: 'collection',
       pages: collectionPagesForDirectory({
         directory: targetDir,
         pages: dirIndex.pages,
         routes,
         publicPrefix: localeEntry ? requestedSlug : targetDir,
       }),
-      requestedSlug: requestedSlug === INDEX_SLUG ? "" : requestedSlug,
+      requestedSlug: requestedSlug === INDEX_SLUG ? '' : requestedSlug,
+      rootIndex,
       ...(localeEntry ? { locale: localeEntry.code } : (rootIndex.locales?.default ? { locale: rootIndex.locales.default } : {})),
     };
   }
 
-  const rootPageMatch = rootIndex.pages.find(p => p.slug === requestedSlug);
+  const rootPageMatch = rootIndex.pages.find((page) => page.slug === requestedSlug);
   if (rootPageMatch) {
     return loadHtmlPage({
-      config,
+      config: requestConfig,
       fullSlug: rootPageMatch.slug,
       metadata: rootPageMatch,
       rootIndex,
     });
   }
 
-  const parentDir = segments.length > 1 ? segments.slice(0, -1).join("/") : null;
+  const parentDir = segments.length > 1 ? segments.slice(0, -1).join('/') : null;
   const lastSegment = segments.length > 0 ? segments[segments.length - 1] : null;
 
   if (parentDir && rootIndex.directories.includes(parentDir)) {
-    const dirIndex = await fetchDirectoryIndex(config, parentDir);
-    const nestedMatch = dirIndex?.pages.find(p => p.slug === lastSegment);
+    const dirIndex = await fetchDirectoryIndex(requestConfig, parentDir, rootIndex.locales);
+    const nestedMatch = dirIndex?.pages.find((page) => page.slug === lastSegment);
     if (nestedMatch) {
       return loadHtmlPage({
-        config,
+        config: requestConfig,
         fullSlug: requestedSlug,
         metadata: nestedMatch,
+        rootIndex,
       });
     }
   }
 
   const isDirectory = rootIndex.directories.includes(requestedSlug) || requestedSlug === INDEX_SLUG;
   if (isDirectory) {
-    const targetDir = requestedSlug === INDEX_SLUG ? "" : requestedSlug;
-    const dirIndex = await fetchDirectoryIndex(config, targetDir);
-    
+    const targetDir = requestedSlug === INDEX_SLUG ? '' : requestedSlug;
+    const dirIndex = await fetchDirectoryIndex(requestConfig, targetDir, rootIndex.locales);
+
     if (dirIndex) {
-      const indexMatch = dirIndex.pages.find(p => p.slug === INDEX_SLUG);
+      const indexMatch = dirIndex.pages.find((page) => page.slug === INDEX_SLUG);
       if (indexMatch) {
         const fullPath = composeFullSlug({ directory: targetDir, slug: INDEX_SLUG });
         return loadHtmlPage({
-          config,
+          config: requestConfig,
           fullSlug: fullPath,
           metadata: indexMatch,
+          rootIndex,
         });
       }
 
       return {
-        type: "collection",
+        type: 'collection',
         pages: collectionPagesForDirectory({ directory: targetDir, pages: dirIndex.pages }),
         requestedSlug: targetDir,
+        rootIndex,
+        ...(rootIndex.locales?.default ? { locale: rootIndex.locales.default } : {}),
       };
     }
   }

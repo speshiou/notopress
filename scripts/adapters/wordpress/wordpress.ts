@@ -657,7 +657,7 @@ export async function prepareWordPressPublication({
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`WordPress publish plan is incomplete because remote discovery failed: ${message}`);
+    throw new Error(`WordPress publish plan is incomplete because remote discovery failed: ${message}`, { cause: error });
   }
 
   for (const operation of localOperations) {
@@ -1212,9 +1212,10 @@ export function htmlToMarkdown(
         const indent = '  '.repeat(Math.max(0, listDepth - 1));
         return `${indent}- ${childrenContent.trim()}\n`;
       }
-      case 'a':
+      case 'a': {
         const href = node.attributes['href'] || '';
         return `[${childrenContent}](${href})`;
+      }
       case 'img': {
         const src = node.attributes['src'] || '';
         const alt = decodeHtmlEntities(node.attributes['alt'] || '');
@@ -1328,7 +1329,7 @@ async function prepareAndImportWordPress({
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       if (errMsg.includes('401') || errMsg.includes('403')) {
-        throw new Error(`⨯ WordPress authentication failed: ${errMsg}`);
+        throw new Error(`⨯ WordPress authentication failed: ${errMsg}`, { cause: err });
       }
       console.log(`  (Slug lookup for "${fetchSlug}" failed: ${errMsg}. Checking ID...)`);
     }
@@ -1349,7 +1350,7 @@ async function prepareAndImportWordPress({
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       if (errMsg.includes('401') || errMsg.includes('403')) {
-        throw new Error(`⨯ WordPress authentication failed: ${errMsg}`);
+        throw new Error(`⨯ WordPress authentication failed: ${errMsg}`, { cause: err });
       }
     }
   }

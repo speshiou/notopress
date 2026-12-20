@@ -7,14 +7,14 @@ import { createOperationPlan } from '../core/publishing/operation-plan';
 import { createNativeSitePlan, createPublicationPlan } from '../core/publishing/publication-plan';
 import { passthroughStageTimer } from '../core/stage-timing';
 import { prepareVaultInstructions } from '../infrastructure/native/vault-instructions';
-import { configureLocalEnvironment } from '../infrastructure/vercel/deployment';
+import { configureLocalEnvironment } from '../infrastructure/cloudflare/deployment';
 import { prepareSourceRepository } from '../infrastructure/native/source-repository';
 import { exists } from '../core/files';
 import type { ExecutableCommand, PublishCommand } from '../cli/command';
 import type { VaultDirectoryIndex } from '../../src/lib/vault';
 
 vi.mock('../infrastructure/native/vault-instructions', () => ({ prepareVaultInstructions: vi.fn() }));
-vi.mock('../infrastructure/vercel/deployment', () => ({ configureLocalEnvironment: vi.fn(), deployApplication: vi.fn() }));
+vi.mock('../infrastructure/cloudflare/deployment', () => ({ configureLocalEnvironment: vi.fn(), deployApplication: vi.fn() }));
 vi.mock('../infrastructure/native/source-repository', () => ({ prepareSourceRepository: vi.fn() }));
 vi.mock('./build-site', () => ({ buildSite: vi.fn() }));
 vi.mock('../infrastructure/native/storage', () => ({ prepareNativeSite: vi.fn() }));
@@ -28,7 +28,7 @@ function setup() {
   const build = {
     allIndices: new Map<string, VaultDirectoryIndex>(), contentSnapshot: { documents: [] },
     vaultRootIndex: { version: 1, pages: [], directories: [], publicFiles: [] },
-    renderedContent: { artifacts: [] }, generatedArtifacts: [], sourceArtifacts: [],
+    renderedContent: { artifacts: [], pageMetadataBySlug: new Map() }, generatedArtifacts: [], sourceArtifacts: [],
   };
   const storagePlan = createOperationPlan({ kind: 'notopress-storage-aws-cli', operations: [{ action: 'upload-registry', contentHash: 'a'.repeat(64) }], serializeOperation: (operation) => operation });
   const nativeStoragePlan = createOperationPlan({ kind: 'notopress-storage-aws-cli', operations: [], serializeOperation: (operation) => operation });

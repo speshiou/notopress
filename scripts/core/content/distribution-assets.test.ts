@@ -15,7 +15,7 @@ describe('distribution assets from rendered output', () => {
     expect(resolver()({ html, sourceDirectory: 'guides' })).toEqual(['content/_thumbnails/guides/hero-16.webp', 'content/_thumbnails/guides/hero-8.webp', 'content/guides/guide.pdf', 'public/downloads/file.pdf']);
   });
   it('handles app-relative URLs and URI/entity decoding', () => {
-    expect(resolver(null)({ html: '<img src="/api/vault-public/diagram%20&amp;%20sketch.svg">', sourceDirectory: '' })).toEqual(['content/diagram & sketch.svg']);
+    expect(resolver(null)({ html: '<img src="/media/diagram%20&amp;%20sketch.svg">', sourceDirectory: '' })).toEqual(['content/diagram & sketch.svg']);
   });
   it('retains missing references for scoped validation and rejects source Markdown or traversal', () => {
     expect(resolver()({ html: '<img src="https://assets.example.com/example-site/content/missing.webp">', sourceDirectory: '' })).toEqual(['content/missing.webp']);

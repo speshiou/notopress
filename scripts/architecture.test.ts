@@ -7,7 +7,7 @@ async function listTypeScriptFiles(directory: string): Promise<string[]> {
   const nested = await Promise.all(entries.map(async (entry) => {
     const entryPath = path.join(directory, entry.name);
     if (entry.isDirectory()) return listTypeScriptFiles(entryPath);
-    return entry.isFile() && entry.name.endsWith('.ts') ? [entryPath] : [];
+    return entry.isFile() && (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) ? [entryPath] : [];
   }));
   return nested.flat();
 }
@@ -36,5 +36,26 @@ describe('script architecture boundaries', () => {
       && !file.includes(`${path.sep}adapters${path.sep}wordpress${path.sep}`)
     ));
     expect(misplaced).toEqual([]);
+  });
+
+  it('keeps Worker runtime, templates, and vault resolver decoupled from scripts, AWS SDK, and process.env', async () => {
+    const runtimeDirs = [
+      path.join(process.cwd(), 'src', 'worker'),
+      path.join(process.cwd(), 'src', 'templates'),
+    ];
+    for (const dir of runtimeDirs) {
+      const files = await listTypeScriptFiles(dir);
+      for (const file of files) {
+        const source = await readFile(file, 'utf-8');
+        expect(source, file).not.toMatch(/from ['"].*scripts\//);
+        expect(source, file).not.toMatch(/@aws-sdk\//);
+        expect(source, file).not.toMatch(/process\.env/);
+      }
+    }
+
+    const vaultSource = await readFile(path.join(process.cwd(), 'src', 'lib', 'vault.ts'), 'utf-8');
+    expect(vaultSource).not.toMatch(/@aws-sdk\//);
+    expect(vaultSource).not.toMatch(/from ['"]node:/);
+    expect(vaultSource).not.toMatch(/process\.env/);
   });
 });

@@ -19,7 +19,7 @@ import { exists } from '../core/files';
 import { normalizeThumbnailSizes } from '../../src/lib/responsive-images';
 import { createPublicationImagePreparation } from '../core/content/publication-images';
 import { prepareNativeSite } from '../infrastructure/native/storage';
-import { configureLocalEnvironment, deployApplication } from '../infrastructure/vercel/deployment';
+import { configureLocalEnvironment, deployApplication } from '../infrastructure/cloudflare/deployment';
 import { buildSite } from './build-site';
 import { publicationStageTimer } from '../infrastructure/stage-timing';
 import type { StageTimer } from '../core/stage-timing';
@@ -197,7 +197,7 @@ async function runPublication({ command, site, registry, stageTimer, instruction
     console.log(command.kind === 'publish'
       ? '\n✅ Distribution upload and publisher apply completed successfully!'
       : '\n✅ Sync and registry upload successfully completed!');
-    if (command.kind === 'deploy') await deployApplication({ site, registry });
+    if (command.kind === 'deploy') await deployApplication({ site });
   } finally {
     await storage.close();
   }
@@ -213,7 +213,7 @@ export async function runCommand({ command, registry, stageTimer = publicationSt
   if (command.kind === 'configure') {
     // Runtime configuration can select a site whose vault is on another machine.
     if (await exists(site.vaultPath)) await (await prepareVaultInstructions({ vaultPath: site.vaultPath })).apply({ dryRun: command.dryRun });
-    if (!command.dryRun) await configureLocalEnvironment({ site, registry });
+    if (!command.dryRun) await configureLocalEnvironment({ site });
     return;
   }
   const instructions = await prepareVaultInstructions({ vaultPath: site.vaultPath });

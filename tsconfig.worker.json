@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "./worker-configuration.d.ts"]
+  },
+  "include": [
+    "src/domain/**/*.ts",
+    "src/lib/**/*.ts",
+    "src/templates/**/*.ts",
+    "src/templates/**/*.tsx",
+    "src/worker/**/*.ts",
+    "src/worker/**/*.tsx",
+    "worker-configuration.d.ts"
+  ],
+  "exclude": ["node_modules", "dist", ".wrangler"]
+}

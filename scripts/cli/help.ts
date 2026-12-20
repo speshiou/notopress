@@ -14,7 +14,7 @@ Options:
   --registry, -r     Use another registry file`,
   deploy: `Usage: notopress deploy [site] [options]
 
-Synchronize the native site, then deploy the Next.js runtime to Vercel.
+Synchronize the native site, build client assets, and deploy the Cloudflare Worker.
 
 Options:
   --dry-run          Preview synchronization without deploying
@@ -59,7 +59,7 @@ Options:
   --registry, -r     Use another registry file`,
   configure: `Usage: notopress configure [site] [options]
 
-Write the selected site's runtime configuration to .env.local.
+Write the selected site's Cloudflare local runtime configuration to .dev.vars.
 
 Options:
   --site, -s <id>    Select a site instead of using [site]
@@ -83,7 +83,7 @@ Build and publish Markdown vaults.
 
 Commands:
   sync [site]                         Synchronize the native site
-  deploy [site]                       Synchronize and deploy to Vercel
+  deploy [site]                       Synchronize and deploy to Cloudflare Workers
   publish <publisher> [slug...]       Publish through an adapter
   import <publisher> <resource>       Import one remote resource
   publisher init <publisher>          Mark current adapter payloads as synced

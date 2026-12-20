@@ -86,9 +86,17 @@ export function createWordPressAssetImporter({
     return undefined;
   }
 
+  const APP_MEDIA_PREFIXES = ['/media/', '/api/vault-public/'] as const;
+
+  function parseAppMediaPath(src: string): string | undefined {
+    const prefix = APP_MEDIA_PREFIXES.find((candidate) => src.startsWith(candidate));
+    return prefix ? safelyDecodeUriComponent({ value: src.slice(prefix.length).split(/[?#]/)[0] }) : undefined;
+  }
+
   function resolve({ src }: { src: string }): string {
     if (!src) return src;
-    if (!/^https?:\/\//i.test(src) && !src.startsWith('//') && !src.startsWith('/api/vault-public/')) {
+    const appMediaPath = parseAppMediaPath(src);
+    if (!/^https?:\/\//i.test(src) && !src.startsWith('//') && appMediaPath === undefined) {
       const relative = safelyDecodeUriComponent({ value: src.replace(/^\//, '') });
       if (!isSafeAssetPath(relative)) throw new Error('Unsafe local image path in WordPress content.');
       return relative;
@@ -103,8 +111,7 @@ export function createWordPressAssetImporter({
     let candidates: string[] = [];
     const hostedAsset = parseHostedAsset(source);
     const hostedRoot = hostedAsset?.root;
-    const hostedPath = hostedAsset?.path ?? (src.startsWith('/api/vault-public/')
-      ? safelyDecodeUriComponent({ value: src.slice('/api/vault-public/'.length).split(/[?#]/)[0] }) : undefined);
+    const hostedPath = hostedAsset?.path ?? appMediaPath;
     if (hostedPath !== undefined) {
       hosted = true;
       if (!isSafeAssetPath(hostedPath)) throw new Error('Unsafe hosted image path in WordPress content.');

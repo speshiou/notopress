@@ -25,9 +25,9 @@ describe("createResponsiveImageHelpers", () => {
         thumbnailSizes: [320, 640],
       })
     ).toEqual({
-      src: "/api/vault-public/_thumbnails/attachments/%E7%A4%BA%E4%BE%8B%20image-640.webp",
+      src: "/media/_thumbnails/attachments/%E7%A4%BA%E4%BE%8B%20image-640.webp",
       srcSet:
-        "/api/vault-public/_thumbnails/attachments/%E7%A4%BA%E4%BE%8B%20image-320.webp 320w, /api/vault-public/_thumbnails/attachments/%E7%A4%BA%E4%BE%8B%20image-640.webp 640w",
+        "/media/_thumbnails/attachments/%E7%A4%BA%E4%BE%8B%20image-320.webp 320w, /media/_thumbnails/attachments/%E7%A4%BA%E4%BE%8B%20image-640.webp 640w",
       sizes: "100vw",
     });
   });

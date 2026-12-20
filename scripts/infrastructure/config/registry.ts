@@ -29,9 +29,9 @@ export async function getRegistry(customPath?: string): Promise<Registry> {
 Tip: See AGENTS.md for migration safeguards and src/domain/registry.ts for the current schema.`;
 
     if (error instanceof z.ZodError) {
-      throw new Error(`Invalid registry structure: ${JSON.stringify(error.format(), null, 2)}${migrationGuidance}`);
+      throw new Error(`Invalid registry structure: ${JSON.stringify(error.format(), null, 2)}${migrationGuidance}`, { cause: error });
     }
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to load registry: ${message}${migrationGuidance}`);
+    throw new Error(`Failed to load registry: ${message}${migrationGuidance}`, { cause: error });
   }
 }

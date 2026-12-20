@@ -21,6 +21,13 @@ type NativeSiteManifest = {
   assets: readonly string[];
   responsiveImageWidths: Readonly<Record<string, readonly number[]>>;
   renderedArtifacts: readonly RenderedContentArtifact[];
+  presentation?: {
+    domain?: string;
+    template?: VaultRootIndex['template'];
+    theme?: VaultRootIndex['theme'];
+    brand?: VaultRootIndex['brand'];
+    nav?: VaultRootIndex['nav'];
+  };
 };
 
 export type NativeSitePlan = OperationPlan<NativeSiteManifest>;
@@ -38,6 +45,13 @@ export function createNativeSitePlan({
   renderedArtifacts: readonly RenderedContentArtifact[];
   deleteRemoteFiles: boolean;
 }): NativeSitePlan {
+  const presentation = {
+    ...(rootIndex.domain ? { domain: rootIndex.domain } : {}),
+    ...(rootIndex.template ? { template: rootIndex.template } : {}),
+    ...(rootIndex.theme ? { theme: rootIndex.theme } : {}),
+    ...(rootIndex.brand ? { brand: rootIndex.brand } : {}),
+    ...(rootIndex.nav?.length ? { nav: rootIndex.nav } : {}),
+  };
   const manifest: NativeSiteManifest = {
     deleteRemoteFiles,
     documents: contentSnapshot.documents.map((document) => ({
@@ -49,6 +63,7 @@ export function createNativeSitePlan({
     assets: rootIndex.assetFiles || rootIndex.publicFiles,
     responsiveImageWidths: rootIndex.responsiveImageWidths || {},
     renderedArtifacts,
+    ...(Object.keys(presentation).length > 0 ? { presentation } : {}),
   };
   return createOperationPlan({
     kind: 'notopress-core-build',

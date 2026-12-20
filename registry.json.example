@@ -11,7 +11,23 @@
       "vaultPath": "/absolute/path/to/your/obsidian/vault",
       "noteIncludePaths": ["_includes"],
       "bucketName": "your-r2-bucket-name",
-      "vercelProjectId": "your-vercel-project-id",
+      "template": "publication",
+      "theme": {
+        "light": "corporate",
+        "dark": "business",
+        "customCssPath": "theme.css"
+      },
+      "brand": {
+        "name": "Example Publication",
+        "tagline": "Primary-source analysis and notes"
+      },
+      "nav": [
+        { "label": "Guides", "href": "/guides" },
+        { "label": "About", "href": "/about" }
+      ],
+      "cloudflare": {
+        "workerName": "notopress-example-blog"
+      },
       "endpoint": "https://your-custom-s3-endpoint.com",
       "imageHost": "https://img.your-global-domain.com",
       "thumbnailSizes": [400, 800, 1200],

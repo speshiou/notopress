@@ -3,6 +3,7 @@ import { SourceAssetFolderSchema } from './asset-path';
 import { RewriteRulesSchema } from './rewrites';
 import { LinkRulesSchema } from './link-rules';
 import { SiteLocalesSchema } from './locales';
+import { SiteCloudflareConfigSchema, SitePresentationSchema } from './site-config';
 
 export const ThumbnailSizesSchema = z.array(z.number().int().positive()).min(1).optional();
 
@@ -25,12 +26,12 @@ export const PlatformDefinitionSchema = z.object({
 });
 
 export const SiteSchema = z.object({
-  domain: z.string().optional(),
+  ...SitePresentationSchema.shape,
   siteId: z.string(),
   vaultPath: z.string(),
   noteIncludePaths: z.array(z.string()).optional(),
   bucketName: z.string().optional(),
-  vercelProjectId: z.string().optional(),
+  cloudflare: SiteCloudflareConfigSchema.optional(),
   endpoint: z.string().url().optional(),
   thumbnailSizes: ThumbnailSizesSchema,
   wordpress: WordPressCredentialsSchema.optional(),

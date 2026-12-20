@@ -9,7 +9,6 @@ export type PublicationStage =
   | 'build.include-scan'
   | 'build.snapshot'
   | 'build.render'
-  | 'build.sitemaps'
   | 'publisher.prepare'
   | 'storage.compare'
   | 'storage.inventory'

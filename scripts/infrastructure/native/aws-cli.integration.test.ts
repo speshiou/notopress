@@ -53,7 +53,7 @@ async function prepare(deleteRemoteFiles = false) {
   return { preview, fingerprint };
 }
 
-describe.skipIf(!enabled).sequential('AWS CLI workflow against disposable R2 storage', () => {
+describe.skipIf(!enabled)('AWS CLI workflow against disposable R2 storage', { concurrent: false }, () => {
   beforeAll(async () => {
     guard();
     const original = await getRegistry();

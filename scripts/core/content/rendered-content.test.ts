@@ -69,7 +69,7 @@ describe('rendered content generator', () => {
       expect(timings).toEqual([{ stage: 'build.include-scan', durationMs: 0, outcome: 'completed' }]);
       expect(rendered).toContain('Before.');
       expect(rendered).toContain('Private promotion body.');
-      expect(rendered).toContain('src="/api/vault-public/_thumbnails/hero-320.webp"');
+      expect(rendered).toContain('src="/media/_thumbnails/hero-320.webp"');
       expect(rendered).not.toContain('![[promo-note]]');
       expect(rendered).not.toContain('<h1>Post One</h1>');
       expect(renderedResult.artifacts).toEqual([{

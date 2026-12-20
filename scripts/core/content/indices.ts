@@ -10,6 +10,7 @@ import { exists, scanContentAssetFiles, scanPublicFiles, type FileEntry } from '
 import { generateImageThumbnails } from './thumbnails';
 import { parseContentTaxonomies } from '../../../src/lib/content-metadata';
 import type { SiteLocales } from '../../../src/domain/locales';
+import type { SitePresentation } from '../../../src/domain/site-config';
 import {
   composeLocaleIndexKey,
   DEFAULT_CONTENT_ROOT,
@@ -88,6 +89,34 @@ function parseSafeDate({
   }
 
   return date.toISOString();
+}
+
+function stripMarkdownToPlainText(line: string): string {
+  return line
+    .replace(/!\[\[[^\]]+\]\]/g, '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[\[([^\]|]+)\\?\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/(\*\*|__|~~|\*|_)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildExcerpt({ content, description }: { content: string; description?: string }): string {
+  const contentWithoutCodeBlocks = content.replace(/(?:^|\n)[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t]*\1[ \t]*(?=\n|$)|$)/g, '\n');
+  const firstParagraph = contentWithoutCodeBlocks
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#') && !line.startsWith('>') && !line.startsWith('<!--') && !line.startsWith('|'))
+    .map(stripMarkdownToPlainText)
+    .find((line) => line.length > 0);
+
+  const source = firstParagraph || description || '';
+  if (!source) return '';
+  return source.length > 160 ? `${source.slice(0, 160)}...` : source;
 }
 
 function excludeGeneratedFiles(files: readonly string[]): string[] {
@@ -191,19 +220,10 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
           logger: deps.logger,
         });
 
-        const contentWithoutCodeBlocks = content.replace(/```[\s\S]*?```/g, '');
-        const firstParagraph = contentWithoutCodeBlocks
-          .split('\n')
-          .map((line) => line.trim())
-          .filter((line) => line && !line.startsWith('#') && !line.startsWith('>'))[0];
-
-        let excerpt = '';
-        if (firstParagraph) {
-          excerpt = firstParagraph.slice(0, 160);
-          if (firstParagraph.length > 160) {
-            excerpt += '...';
-          }
-        }
+        const description = typeof data.description === 'string' && data.description.trim() !== ''
+          ? data.description.trim()
+          : undefined;
+        const excerpt = buildExcerpt({ content, description });
 
         pages.push({
           title,
@@ -211,6 +231,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
           date,
           updatedAt,
           excerpt,
+          ...(description ? { description } : {}),
           ...taxonomies,
           ...(localeCode ? { locale: localeCode } : {}),
           ...(sourceRoot !== DEFAULT_CONTENT_ROOT ? { sourceRoot } : {}),
@@ -238,6 +259,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
       thumbnailSizes,
       rewrites,
       locales,
+      sitePresentation,
       dryRun = false,
       verbose = false,
       stageTimer = passthroughStageTimer,
@@ -249,6 +271,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
       thumbnailSizes: readonly number[];
       rewrites?: readonly RewriteRule[];
       locales?: SiteLocales;
+      sitePresentation?: SitePresentation;
       dryRun?: boolean;
       verbose?: boolean;
       prepareThumbnails?: boolean;
@@ -422,6 +445,11 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
       const rootPath = deps.joinPath(vaultPath, ROOT_JSON);
       const vaultRootIndex: VaultRootIndex = {
         ...rootContentIndex,
+        ...(sitePresentation?.domain ? { domain: sitePresentation.domain } : {}),
+        ...(sitePresentation?.template ? { template: sitePresentation.template } : {}),
+        ...(sitePresentation?.theme ? { theme: sitePresentation.theme } : {}),
+        ...(sitePresentation?.brand ? { brand: sitePresentation.brand } : {}),
+        ...(sitePresentation?.nav?.length ? { nav: sitePresentation.nav } : {}),
         directories: allDirs,
         publicFiles,
         assetFiles,
