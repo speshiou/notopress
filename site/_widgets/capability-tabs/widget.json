@@ -4,7 +4,7 @@
   "props": {
     "defaultTab": {
       "type": "string",
-      "enum": ["vault", "config", "widget", "worker"]
+      "enum": ["vault", "config", "widget", "runtime"]
     }
   }
 }

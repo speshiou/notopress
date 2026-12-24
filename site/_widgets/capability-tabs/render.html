@@ -1,15 +1,15 @@
 <div class="np-tabs" data-default-tab="{{defaultTab}}">
   <div class="np-tablist" role="tablist" aria-label="NotoPress capability layers">
-    <button type="button" role="tab" id="np-tab-vault" data-tab="vault" aria-selected="true" tabindex="0">1. Vault Markdown</button>
+    <button type="button" role="tab" id="np-tab-vault" data-tab="vault" aria-selected="true" tabindex="0">1. Plain Markdown</button>
     <button type="button" role="tab" id="np-tab-config" data-tab="config" aria-selected="false" tabindex="-1">2. notopress.site.json</button>
     <button type="button" role="tab" id="np-tab-widget" data-tab="widget" aria-selected="false" tabindex="-1">3. Custom Widgets</button>
-    <button type="button" role="tab" id="np-tab-worker" data-tab="worker" aria-selected="false" tabindex="-1">4. Edge Runtime</button>
+    <button type="button" role="tab" id="np-tab-runtime" data-tab="runtime" aria-selected="false" tabindex="-1">4. Decoupled Delivery</button>
   </div>
 
   <div class="np-tabpanels">
     <div role="tabpanel" data-panel="vault" aria-labelledby="np-tab-vault" tabindex="0">
       <div class="np-panel-inner">
-        <p class="np-panel-lead">Author in plain Obsidian Markdown—wikilinks, private transclusions, and typed widget fences resolve at build time without altering source files.</p>
+        <p class="np-panel-lead">Author in standard Markdown with any editor—optional wikilinks, private transclusions, and typed widget fences resolve at build time without touching source files.</p>
         <pre><code>---
 title: "Publish Your Markdown Vault"
 date: "2026-12-24T09:30:00.000Z"
@@ -28,7 +28,7 @@ mode: "compact"
 
     <div role="tabpanel" data-panel="config" aria-labelledby="np-tab-config" hidden="until-found">
       <div class="np-panel-inner">
-        <p class="np-panel-lead">Portable presentation, routing, hooks, redirects, and link policies travel inside your Git vault—keeping credentials strictly out of version control.</p>
+        <p class="np-panel-lead">Portable presentation, routing, hooks, redirects, and link policies travel inside your Git repo—keeping storage credentials strictly out of version control.</p>
         <pre><code>{
   "domain": "notopress.com",
   "template": "publication",
@@ -43,7 +43,7 @@ mode: "compact"
 
     <div role="tabpanel" data-panel="widget" aria-labelledby="np-tab-widget" hidden="until-found">
       <div class="np-panel-inner">
-        <p class="np-panel-lead">Drop <code>render.html</code>, optional <code>client.js</code>, <code>style.css</code>, and <code>widget.json</code> into <code>_widgets/&lt;name&gt;/</code>. Zero Worker redeploys required.</p>
+        <p class="np-panel-lead">Drop <code>render.html</code>, optional <code>client.js</code>, <code>style.css</code>, and <code>widget.json</code> into <code>_widgets/&lt;name&gt;/</code>. Zero runtime redeploys required.</p>
         <pre><code>_widgets/theme-studio/
 ├── widget.json   # Zod-checked prop types, enums &amp; strictProps
 ├── render.html   # SSR HTML with escaped {{prop}} interpolation
@@ -52,15 +52,16 @@ mode: "compact"
       </div>
     </div>
 
-    <div role="tabpanel" data-panel="worker" aria-labelledby="np-tab-worker" hidden="until-found">
+    <div role="tabpanel" data-panel="runtime" aria-labelledby="np-tab-runtime" hidden="until-found">
       <div class="np-panel-inner">
-        <p class="np-panel-lead">One lightweight Cloudflare Worker streams SSR HTML directly from R2—zero Markdown parsing at request time, dynamic sitemap/RSS, and immutable media caching.</p>
-        <pre><code>GET /customization
-  ├── 301 check: www.notopress.com → https://notopress.com
-  ├── Redirect check: notopress.site.json edge redirects
-  ├── R2 read: notopress/_rendered/showcase/customization.html
-  ├── Hono JSX SSR: publication template + matching _hooks slots
-  └── Lazy runtime: loads /assets/widgets/runtime.js only when widgets exist</code></pre>
+        <p class="np-panel-lead">Push compiled HTML and assets to any S3-compatible bucket for the built-in Hono SSR runtime, or publish the same canonical snapshot through platform adapters like WordPress.</p>
+        <pre><code>Canonical Content Snapshot
+  ├──► S3-compatible storage (AWS S3, Cloudflare R2, MinIO, B2...)
+  │      └── Built-in Hono JSX SSR runtime (zero runtime Markdown parsing)
+  │            ├── /...            (cached SSR pages + custom theme &amp; hooks)
+  │            ├── /media/...      (images, theme.css, immutable widgets)
+  │            └── /sitemap.xml &amp; /feed.xml (dynamic SEO &amp; RSS)
+  └──► Platform Adapters (e.g., WordPress Gutenberg REST API)</code></pre>
       </div>
     </div>
   </div>

@@ -8,7 +8,7 @@
   },
   "brand": {
     "name": "NotoPress",
-    "tagline": "Local-first Markdown publishing on Cloudflare Workers — built for Obsidian vaults, full data ownership, and AI agents.",
+    "tagline": "Local-first Markdown publishing with full data ownership — any editor, any S3-compatible storage, pluggable targets, and agent-safe deploys.",
     "footerNote": "MIT Licensed · Built & served with NotoPress"
   },
   "nav": [
@@ -25,18 +25,13 @@
   "redirects": [
     { "source": "/docs", "destination": "/guides", "status": 301 },
     { "source": "/docs/:slug", "destination": "/guides/:slug", "status": 301 },
-    { "source": "/themes", "destination": "/customization", "status": 301 }
+    { "source": "/themes", "destination": "/customization", "status": 301 },
+    { "source": "/features/obsidian-markdown", "destination": "/features/markdown-and-routing", "status": 301 }
   ],
   "linkRules": [
     {
       "name": "External GitHub links",
       "hostnames": ["github.com"],
-      "target": "_blank",
-      "rel": ["external"]
-    },
-    {
-      "name": "Cloudflare documentation links",
-      "hostnames": ["developers.cloudflare.com"],
       "target": "_blank",
       "rel": ["external"]
     }

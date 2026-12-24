@@ -1,6 +1,6 @@
 ---
 title: "Themes, Custom CSS, Declarative Hooks & Custom Widgets"
-description: "Customize every layer of a NotoPress site directly from your vault—live DaisyUI v5 themes, custom CSS, 8 declarative hook slots, and zero-redeploy SSR/ESM widgets."
+description: "Customize every layer of a NotoPress site directly from your content repo—live DaisyUI v5 themes, custom CSS, 8 declarative hook slots, and zero-redeploy SSR/ESM widgets."
 date: "2026-12-24T09:30:00.000Z"
 published: true
 categories:
@@ -12,7 +12,7 @@ tags:
   - daisyui
 ---
 
-You do not need to fork a React framework or redeploy your Cloudflare Worker just to redesign your typography, add a callout box, inject analytics, or ship an interactive island. Every layer of presentation and interactivity can live cleanly inside your vault.
+You do not need to fork a framework or redeploy your runtime just to redesign your typography, add a callout box, inject analytics, or ship an interactive island. Every layer of presentation and interactivity can live cleanly inside your vault.
 
 ## 1. Interactive Live Theme Studio
 
@@ -29,7 +29,7 @@ Want brand typography, bespoke hero rules, or refined code-block spacing on top 
 
 ## 2. Custom Widgets (`_widgets/<name>/`)
 
-Create a folder inside `_widgets/` in your vault and immediately unlock fenced ```` ```widget:<name> ```` blocks in any Markdown file—**without redeploying the Cloudflare Worker**:
+Create a folder inside `_widgets/` in your vault and immediately unlock fenced ```` ```widget:<name> ```` blocks in any Markdown file—**without redeploying the runtime**:
 
 | File Inside `_widgets/<name>/` | Purpose | Required? |
 | :--- | :--- | :--- |
@@ -46,7 +46,7 @@ When a component needs structured layout and strict prop validation—but zero J
 eyebrow: "Zero Client JavaScript"
 badge: "SSR Only"
 title: "Validated at build time, streamed as pure HTML"
-body: "If an author or AI agent passes an invalid prop or omits a required field declared in widget.json, NotoPress catches the error during --dry-run before a single byte touches R2."
+body: "If an author or AI agent passes an invalid prop or omits a required field declared in widget.json, NotoPress catches the error during --dry-run before a single byte touches remote storage."
 ```
 
 ### Interactive Island Runtime Lifecycle
@@ -59,7 +59,7 @@ When `client.js` is present, NotoPress automatically:
 
 ## 3. Declarative Hooks (`_hooks/`)
 
-Need to inject a favicon, analytics tag, announcement strip, or sidebar CTA without editing template TSX? Declare hook rules in `notopress.site.json` targeting any of **8 built-in slots**:
+Need to inject a favicon, analytics tag, announcement strip, or sidebar CTA without editing template code? Declare hook rules in `notopress.site.json` targeting any of **8 built-in slots**:
 
 - `head` — metadata, favicons, verification tags, or third-party scripts
 - `body-start` & `body-end` — top banners, modals, or deferred scripts
@@ -69,6 +69,6 @@ Need to inject a favicon, analytics tag, announcement strip, or sidebar CTA with
 
 Each hook supports `.html` (inlined directly) or `.js` (hashed into `_rendered/hooks/` and loaded as `<script type="module" defer>`), ordered via `order`, and filtered declaratively via `match` and `exclude` (`routeType`, `paths`, `tags`, `categories`, `locales`, `noindex`).
 
-> **Live on this page:** Look at the right sidebar on desktop—the **Quick Links** card is injected via `_hooks/sidebar-quickstart.html` with `match: { routeType: ["article"] }` and `exclude: { paths: ["/"] }`. And every collection hub like [[features/data-ownership|Features]] (`/features`) renders `_hooks/collection-tip.html` in `collection-top`.
+> **Live on this page:** Look at the right sidebar on desktop—the **Live Site Proof** card is injected via `_hooks/sidebar-quickstart.html` with `match: { routeType: ["article"] }` and `exclude: { paths: ["/"] }`. And every collection hub like [[features/data-ownership|Features]] (`/features`) renders `_hooks/collection-tip.html` in `collection-top`.
 
 Ready to write your own? Follow the step-by-step [[guides/custom-widgets-and-hooks|Custom Widgets & Hooks Guide]].

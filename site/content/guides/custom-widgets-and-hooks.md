@@ -1,6 +1,6 @@
 ---
 title: "Authoring Custom Widgets & Declarative Hooks"
-description: "Build vault-local SSR callouts, lazy-hydrated ESM interactive islands, and slot-targeted hooks without touching Worker code."
+description: "Build vault-local SSR callouts, lazy-hydrated ESM interactive islands, and slot-targeted hooks without modifying runtime code."
 date: "2026-12-24T09:30:00.000Z"
 published: true
 categories:

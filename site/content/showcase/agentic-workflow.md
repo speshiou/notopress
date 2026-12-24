@@ -32,7 +32,7 @@ caption: "Interactive simulator (_widgets/plan-simulator) illustrating NotoPress
 Every time you run `sync`, `publish`, `deploy`, `import`, `publisher:init`, `sources:init`, or `configure`, NotoPress checks the marked workflow block inside your vault's `AGENTS.md` and refreshes it from a shared template—while preserving all custom editorial rules you wrote outside the managed block.
 
 - Agents opening your vault immediately know how frontmatter timestamps, wikilinks in tables, `--dry-run`, and `--expect` work.
-- `AGENTS.md` is tracked in source Git and **never uploaded to R2**.
+- `AGENTS.md` is tracked in source Git and **never uploaded to distribution storage**.
 - Pending instruction updates are included in the publication fingerprint so agents never miss a workflow change.
 
 ### 2. One Shared Plan / Apply Boundary

@@ -78,10 +78,10 @@ export function mount({ root }) {
 
     const lines = [
       '$ npm run sync -- notopress --dry-run',
-      '[DRY RUN] Read-only mode: zero vault files or remote objects modified.',
+      '[DRY RUN] Read-only mode: zero vault files or remote targets modified.',
       `[TIMING] build.snapshot: 0.14s (ok) | storage.compare: 0.42s (ok)`,
       '',
-      files.length > 0 ? `Staged R2 operations (${files.length}):` : 'Staged R2 operations (0): Vault already in sync.',
+      files.length > 0 ? `Staged storage operations (${files.length}):` : 'Staged storage operations (0): Vault already in sync.',
       ...files.map((f) => `  • ${f}`),
       '',
       `Composite fingerprint: ${fp}`,
@@ -100,7 +100,7 @@ export function mount({ root }) {
       `Reviewed --expect fingerprint : ${reviewedFingerprint}`,
       `Current vault fingerprint     : ${newFp}`,
       '',
-      'Click "2. Apply with --expect" to see NotoPress fail closed before touching R2.',
+      'Click "2. Apply with --expect" to see NotoPress fail closed before mutating remote storage.',
     ];
     if (outputEl) outputEl.textContent = lines.join('\n');
     setStatus('Unreviewed drift', 'blocked', 'Simulated unreviewed edit after dry-run. Applying with the old fingerprint will now fail closed.');
@@ -131,11 +131,11 @@ export function mount({ root }) {
       `$ npm run sync -- notopress --expect ${reviewedFingerprint}`,
       `Verified composite fingerprint: ${actualFp}`,
       `[TIMING] storage.recheck: 0.31s (ok) | storage.sync: 0.64s (ok)`,
-      `Applied ${files.length} staged operation${files.length === 1 ? '' : 's'} to Cloudflare R2.`,
+      `Applied ${files.length} staged operation${files.length === 1 ? '' : 's'} to remote storage.`,
       'Updated .notopress/full-sync.json advisory timestamp.',
     ];
     if (outputEl) outputEl.textContent = lines.join('\n');
-    setStatus('Applied cleanly', 'ok', `Fingerprint verified and ${files.length} staged operations applied to R2.`);
+    setStatus('Applied cleanly', 'ok', `Fingerprint verified and ${files.length} staged operations applied to remote storage.`);
   }
 
   if (dryRunBtn) dryRunBtn.addEventListener('click', runDryRun);

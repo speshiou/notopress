@@ -1,22 +1,22 @@
 ---
-title: "Obsidian-Native Markdown, Routing & Link Rules"
-description: "Write with wikilinks, private transclusions, URL rewrites, HTTP redirects, and automatic rel/target link policies—without touching source Markdown."
+title: "Markdown Authoring, Wikilinks & Clean Routing"
+description: "Write standard Markdown in any editor—with optional Obsidian-compatible wikilinks, private transclusions, URL rewrites, HTTP redirects, and automatic rel/target link policies."
 date: "2026-12-24T09:30:00.000Z"
 published: true
 categories:
   - features
 tags:
-  - obsidian
   - markdown
+  - wikilinks
   - routing
   - link-rules
 ---
 
-NotoPress lets you organize your vault the way you think while publishing clean, durable URLs for readers and search engines.
+NotoPress works with standard GitHub Flavored Markdown from **any editor**—and also supports optional Obsidian-compatible wikilink and transclusion syntax if you already keep notes that way. Organize folders however you think while publishing clean, durable URLs for readers and search engines.
 
-## Wikilinks & Aliases
+## Standard Markdown + Optional Wikilinks
 
-Internal links work natively with Obsidian syntax and automatically resolve to the final rewritten public URL:
+Standard Markdown links (`[label](./other-doc.md)`) and images work everywhere. If you also like shorthand note links, NotoPress resolves them automatically to the final rewritten public URL:
 
 - Bare wikilink: `[[guides/getting-started]]` → [[guides/getting-started]]
 - Custom display alias: `[[showcase/customization|Explore live theme & widget demos]]` → [[showcase/customization|Explore live theme & widget demos]]
@@ -26,7 +26,7 @@ Internal links work natively with Obsidian syntax and automatically resolve to t
 | :--- | :--- | :--- |
 | `[[slug\|Label]]` | Resolves across rewrites to the final canonical URL | [[showcase/agentic-workflow\|Agentic Workflow]] |
 | `![[shared-note]]` | Transcludes body from private `_includes/` without frontmatter or H1 | Embedded on [[features/data-ownership\|Data Ownership]] |
-| `![[photo.png\|Alt]]` | Runs through the same `sharp` responsive-image pipeline as standard Markdown images | Generates `srcset` without upscaling |
+| `![Alt](photo.png)` or `![[photo.png\|Alt]]` | Runs through the same `sharp` responsive-image pipeline | Generates `srcset` without upscaling |
 | `linkRules` match | Injects `rel` and `target` attributes at render time only | [GitHub](https://github.com/speshiou/notopress) opens in a new tab with `rel="external noopener"` |
 
 ## Private Transclusions (`_includes/`)
@@ -41,7 +41,7 @@ Because `_includes` is listed in `noteIncludePaths`, NotoPress inlines the note'
 
 ### Rewrites (Invisible Folder Flattening)
 
-Inside this very vault, the customization, agentic workflow, and architecture pages live neatly inside `content/showcase/`. One rewrite rule in `notopress.site.json` flattens them to root-level URLs:
+Inside this very site, the customization, agentic workflow, and architecture pages live neatly inside `content/showcase/`. One rewrite rule in `notopress.site.json` flattens them to root-level URLs:
 
 ```json
 {
@@ -59,7 +59,7 @@ Rewrites also support named grouping segments (`guides/:edition/:path*` → `/:p
 
 ### Redirects (`301` / `302`)
 
-Legacy URLs stay alive at the edge with parameterized redirect rules. Try these live redirects active on `notopress.com`:
+Legacy URLs stay alive with parameterized redirect rules. Try these live redirects active on `notopress.com`:
 
 - `/docs` → `301` → [/guides](/guides)
 - `/docs/getting-started` → `301` → [/guides/getting-started](/guides/getting-started)

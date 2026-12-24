@@ -1,6 +1,6 @@
 ---
 title: "Multi-Locale Sites, Rewrites, Redirects & Link Rules"
-description: "Scale a single Markdown vault across multiple languages, flatten folder hierarchies cleanly, preserve legacy URLs, and enforce outbound link policies."
+description: "Scale a single Markdown repository across multiple languages, flatten folder hierarchies cleanly, preserve legacy URLs, and enforce outbound link policies."
 date: "2026-12-24T09:30:00.000Z"
 published: true
 categories:
@@ -12,7 +12,7 @@ tags:
   - seo
 ---
 
-As a vault grows, clean URL design and internationalization keep both your folder structure and search equity healthy. NotoPress handles all four declaratively inside `notopress.site.json`.
+As a content repository grows, clean URL design and internationalization keep both your folder structure and search equity healthy. NotoPress handles all four declaratively inside `notopress.site.json`.
 
 ## Multi-Root Locales & Language Switching
 
@@ -58,9 +58,9 @@ Keep your vault organized in folders without exposing internal taxonomy in publi
 ```
 
 - Rewrites apply strictly to the native NotoPress site; platform adapters like WordPress receive the canonical source document and manage their own target slugs.
-- All Obsidian `[[wikilinks]]` automatically resolve to the rewritten destination URL.
+- All Markdown links and optional `[[wikilinks]]` automatically resolve to the rewritten destination URL.
 
-## Edge HTTP Redirects (`301` / `302`)
+## HTTP Redirects (`301` / `302`)
 
 Preserve inbound links when migrating from another CMS or reorganizing sections:
 
@@ -73,7 +73,7 @@ Preserve inbound links when migrating from another CMS or reorganizing sections:
 }
 ```
 
-Redirects execute at the Cloudflare Worker edge before content lookup, supporting named parameters like `:slug` and wildcard splats.
+Redirects execute before content lookup, supporting named parameters like `:slug` and wildcard splats.
 
 ## Automatic Outbound Link Rules (`linkRules`)
 
@@ -101,4 +101,4 @@ Enforce consistent `rel` and `target` attributes across every Markdown link, raw
 
 Any rule that sets `target: "_blank"` automatically includes `noopener`. Changing `linkRules` updates cached native HTML and invalidates WordPress rendering inputs on the next build.
 
-Continue reading: [[features/obsidian-markdown|Obsidian Markdown Showcase]] · [[guides/getting-started|Getting Started]].
+Continue reading: [[features/markdown-and-routing|Markdown, Wikilinks & Routing]] · [[guides/getting-started|Getting Started]].
