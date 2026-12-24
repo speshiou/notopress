@@ -17,6 +17,13 @@ describe('distribution assets from rendered output', () => {
   it('handles app-relative URLs and URI/entity decoding', () => {
     expect(resolver(null)({ html: '<img src="/media/diagram%20&amp;%20sketch.svg">', sourceDirectory: '' })).toEqual(['content/diagram & sketch.svg']);
   });
+  it('maps compiled custom widget and hook /media/ URLs to _rendered/ distribution paths', () => {
+    const html = '<link rel="stylesheet" href="/media/_widgets/feature-callout.abc1234567.css"><script type="module" src="/media/_hooks/banner.def9876543.js"></script>';
+    expect(resolver(null)({ html, sourceDirectory: '' })).toEqual([
+      '_rendered/hooks/banner.def9876543.js',
+      '_rendered/widgets/feature-callout.abc1234567.css',
+    ]);
+  });
   it('retains missing references for scoped validation and rejects source Markdown or traversal', () => {
     expect(resolver()({ html: '<img src="https://assets.example.com/example-site/content/missing.webp">', sourceDirectory: '' })).toEqual(['content/missing.webp']);
     for (const path of ['example-note.md', '%2E%2E/secret.png']) {
