@@ -1,0 +1,76 @@
+{
+  "domain": "notopress.com",
+  "template": "publication",
+  "theme": {
+    "light": "nord",
+    "dark": "night",
+    "customCssPath": "theme.css"
+  },
+  "brand": {
+    "name": "NotoPress",
+    "tagline": "Local-first Markdown publishing on Cloudflare Workers — built for Obsidian vaults, full data ownership, and AI agents.",
+    "footerNote": "MIT Licensed · Built & served with NotoPress"
+  },
+  "nav": [
+    { "label": "Features", "href": "/features" },
+    { "label": "Customization", "href": "/customization" },
+    { "label": "Agentic Workflow", "href": "/agentic-workflow" },
+    { "label": "Guides", "href": "/guides" },
+    { "label": "Architecture", "href": "/architecture" }
+  ],
+  "noteIncludePaths": ["_includes"],
+  "rewrites": [
+    { "source": "showcase/:path*", "destination": "/:path*" }
+  ],
+  "redirects": [
+    { "source": "/docs", "destination": "/guides", "status": 301 },
+    { "source": "/docs/:slug", "destination": "/guides/:slug", "status": 301 },
+    { "source": "/themes", "destination": "/customization", "status": 301 }
+  ],
+  "linkRules": [
+    {
+      "name": "External GitHub links",
+      "hostnames": ["github.com"],
+      "target": "_blank",
+      "rel": ["external"]
+    },
+    {
+      "name": "Cloudflare documentation links",
+      "hostnames": ["developers.cloudflare.com"],
+      "target": "_blank",
+      "rel": ["external"]
+    }
+  ],
+  "locales": {
+    "default": "en",
+    "entries": {
+      "en": {
+        "path": "content",
+        "urlPrefix": ""
+      }
+    }
+  },
+  "hooks": [
+    {
+      "id": "head-meta",
+      "slot": "head",
+      "file": "_hooks/head-meta.html",
+      "order": 10
+    },
+    {
+      "id": "sidebar-quickstart",
+      "slot": "article-sidebar",
+      "file": "_hooks/sidebar-quickstart.html",
+      "match": { "routeType": ["article"] },
+      "exclude": { "paths": ["/"] },
+      "order": 20
+    },
+    {
+      "id": "collection-tip",
+      "slot": "collection-top",
+      "file": "_hooks/collection-tip.html",
+      "match": { "routeType": ["collection"] },
+      "order": 10
+    }
+  ]
+}

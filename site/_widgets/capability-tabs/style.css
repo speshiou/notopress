@@ -1,0 +1,73 @@
+.np-tabs {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.np-tablist {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-base-300);
+  scrollbar-width: thin;
+}
+
+.np-tablist [role="tab"] {
+  position: relative;
+  flex: none;
+  min-block-size: 2.5rem;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.np-tablist [role="tab"]:hover {
+  color: var(--color-base-content);
+}
+
+.np-tablist [role="tab"][aria-selected="true"] {
+  color: var(--color-primary);
+}
+
+.np-tablist [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--color-primary);
+}
+
+.np-tabpanels {
+  display: grid;
+}
+
+.np-tabpanels > [role="tabpanel"] {
+  grid-area: 1 / 1;
+}
+
+.np-panel-inner {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+.np-panel-lead {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--color-base-content) 84%, transparent);
+}
+
+.np-panel-inner pre {
+  margin: 0 !important;
+  background: var(--color-base-100) !important;
+  border: 1px solid var(--color-base-300) !important;
+  border-radius: 0.6rem !important;
+  padding: 0.9rem 1.05rem !important;
+  font-size: 0.8rem !important;
+  line-height: 1.6 !important;
+  overflow-x: auto;
+}

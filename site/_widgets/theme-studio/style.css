@@ -1,0 +1,158 @@
+.np-ts {
+  display: grid;
+  gap: 1rem;
+}
+
+.np-ts-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.np-ts-kicker {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.np-ts-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.875rem;
+  color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+}
+
+.np-ts-reset {
+  min-block-size: 2rem;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-base-300);
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  cursor: pointer;
+}
+
+.np-ts-reset:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.np-ts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 0.6rem;
+}
+
+.np-ts-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-block-size: 3rem;
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  border-radius: 0.65rem;
+  border: 1.5px solid var(--color-base-300);
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.np-ts-btn:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-300));
+}
+
+.np-ts-btn[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  border-width: 2px;
+  background: color-mix(in oklab, var(--color-primary) 10%, var(--color-base-100));
+}
+
+.np-ts-btn[aria-pressed="true"]::after {
+  content: "✓";
+  position: absolute;
+  top: 0.35rem;
+  right: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--color-primary);
+}
+
+.np-ts-swatch {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 0.55rem);
+  gap: 2px;
+  padding: 4px;
+  border-radius: 0.4rem;
+  background: var(--color-base-100);
+  border: 1px solid var(--color-base-300);
+  flex-shrink: 0;
+}
+
+.np-ts-swatch span {
+  display: block;
+  width: 0.55rem;
+  height: 1.15rem;
+  border-radius: 2px;
+}
+
+.np-ts-swatch span:nth-child(1) {
+  background: var(--color-primary);
+}
+
+.np-ts-swatch span:nth-child(2) {
+  background: var(--color-secondary, var(--color-accent));
+}
+
+.np-ts-swatch span:nth-child(3) {
+  background: var(--color-base-content);
+}
+
+.np-ts-meta {
+  display: grid;
+  line-height: 1.25;
+}
+
+.np-ts-meta strong {
+  font-size: 0.85rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.np-ts-meta small {
+  font-size: 0.72rem;
+  opacity: 0.68;
+}
+
+.np-ts-footer {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--color-base-300);
+}
+
+.np-ts-status {
+  margin: 0;
+  font-size: 0.82rem;
+  color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
+}
+
+.np-ts-code {
+  margin: 0 !important;
+  padding: 0.65rem 0.85rem !important;
+  font-size: 0.78rem !important;
+  overflow-x: auto;
+  background: var(--color-base-100) !important;
+  border: 1px solid var(--color-base-300) !important;
+  border-radius: 0.5rem !important;
+}
+
+.np-ts[data-mode="compact"] .np-ts-code {
+  display: none;
+}

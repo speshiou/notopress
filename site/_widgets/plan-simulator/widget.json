@@ -1,0 +1,10 @@
+{
+  "strictProps": true,
+  "minHeightClass": "min-h-[340px]",
+  "props": {
+    "defaultScenario": {
+      "type": "string",
+      "enum": ["article-edit", "widget-added", "drift-blocked"]
+    }
+  }
+}

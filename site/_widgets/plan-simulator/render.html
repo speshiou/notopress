@@ -1,0 +1,44 @@
+<div class="np-sim" data-default-scenario="{{defaultScenario}}">
+  <div class="np-sim-top">
+    <div>
+      <p class="np-sim-kicker">Plan → Review → Apply Simulator</p>
+      <p class="np-sim-subtitle">Toggle vault edits, generate a dry-run fingerprint, then test fail-closed verification.</p>
+    </div>
+    <span class="np-sim-pill" data-sim-state>Ready for --dry-run</span>
+  </div>
+
+  <fieldset class="np-sim-fieldset">
+    <legend class="np-sim-legend">Select staged vault changes</legend>
+    <div class="np-sim-checks">
+      <label class="np-sim-check" for="sim-opt-article">
+        <input id="sim-opt-article" type="checkbox" data-sim-opt="article" checked />
+        <span><strong>Edit Markdown article</strong><small>content/guides/getting-started.md</small></span>
+      </label>
+      <label class="np-sim-check" for="sim-opt-widget">
+        <input id="sim-opt-widget" type="checkbox" data-sim-opt="widget" />
+        <span><strong>Add custom widget</strong><small>_widgets/theme-studio/*</small></span>
+      </label>
+      <label class="np-sim-check" for="sim-opt-include">
+        <input id="sim-opt-include" type="checkbox" data-sim-opt="include" />
+        <span><strong>Edit shared transclusion</strong><small>_includes/ownership-principles.md (re-renders 3 pages)</small></span>
+      </label>
+      <label class="np-sim-check" for="sim-opt-linkrules">
+        <input id="sim-opt-linkrules" type="checkbox" data-sim-opt="linkrules" />
+        <span><strong>Update linkRules</strong><small>notopress.site.json (invalidates native &amp; adapter caches)</small></span>
+      </label>
+    </div>
+  </fieldset>
+
+  <div class="np-sim-actions">
+    <button type="button" class="np-sim-btn np-sim-btn-primary" data-sim-dryrun>1. Run --dry-run</button>
+    <button type="button" class="np-sim-btn" data-sim-drift>Simulate drift after dry-run</button>
+    <button type="button" class="np-sim-btn np-sim-btn-apply" data-sim-apply>2. Apply with --expect</button>
+  </div>
+
+  <div class="np-sim-terminal" aria-label="Simulated CLI output">
+    <pre><code data-sim-output>$ npm run sync -- notopress --dry-run
+Click "1. Run --dry-run" to compute the deterministic composite plan and fingerprint.</code></pre>
+  </div>
+
+  <p class="np-sim-live" data-sim-live aria-live="polite"></p>
+</div>

@@ -33,7 +33,7 @@ npm install
 cp registry.json.example registry.json
 ```
 
-Edit `registry.json`, then point `vaultPath` at a local vault:
+Edit `registry.json`, then point `vaultPath` at a local vault (or try the complete official reference vault included in [`site/`](site/), which powers [notopress.com](https://notopress.com)):
 
 ```json
 {

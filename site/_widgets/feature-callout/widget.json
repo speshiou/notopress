@@ -1,0 +1,9 @@
+{
+  "strictProps": true,
+  "props": {
+    "eyebrow": { "type": "string", "required": true },
+    "badge": { "type": "string", "required": true },
+    "title": { "type": "string", "required": true },
+    "body": { "type": "string", "required": true }
+  }
+}

@@ -1,0 +1,49 @@
+.np-callout {
+  border: 1px solid color-mix(in oklab, var(--color-primary) 35%, var(--color-base-300));
+  border-inline-start: 4px solid var(--color-primary);
+  border-radius: var(--radius-box, 0.75rem);
+  background: color-mix(in oklab, var(--color-primary) 6%, var(--color-base-100));
+  padding: 1.15rem 1.25rem;
+}
+
+.np-callout-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.np-callout-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.np-callout-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.72rem;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 40%, var(--color-base-300));
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+}
+
+.np-callout-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-base-content);
+}
+
+.np-callout-body {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: color-mix(in oklab, var(--color-base-content) 82%, transparent);
+}

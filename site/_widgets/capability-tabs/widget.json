@@ -1,0 +1,10 @@
+{
+  "strictProps": true,
+  "minHeightClass": "min-h-[280px]",
+  "props": {
+    "defaultTab": {
+      "type": "string",
+      "enum": ["vault", "config", "widget", "worker"]
+    }
+  }
+}

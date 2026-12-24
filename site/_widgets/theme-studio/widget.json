@@ -1,0 +1,10 @@
+{
+  "strictProps": true,
+  "minHeightClass": "min-h-[210px]",
+  "props": {
+    "mode": {
+      "type": "string",
+      "enum": ["compact", "full"]
+    }
+  }
+}

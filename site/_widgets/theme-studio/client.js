@@ -1,0 +1,82 @@
+const LIGHT_THEMES = new Set(['nord', 'corporate', 'light', 'lofi']);
+const DARK_THEMES = new Set(['night', 'business', 'dark', 'dim']);
+
+function getPairedTheme(theme) {
+  if (theme === 'nord' || theme === 'night') return { light: 'nord', dark: 'night' };
+  if (theme === 'corporate' || theme === 'business') return { light: 'corporate', dark: 'business' };
+  if (theme === 'light' || theme === 'dark') return { light: 'light', dark: 'dark' };
+  if (theme === 'lofi' || theme === 'dim') return { light: 'lofi', dark: 'dim' };
+  return { light: 'nord', dark: 'night' };
+}
+
+export function mount({ root }) {
+  const buttons = Array.from(root.querySelectorAll('[data-ts-theme]'));
+  const resetBtn = root.querySelector('[data-ts-reset]');
+  const statusEl = root.querySelector('[data-ts-status]');
+  const snippetEl = root.querySelector('[data-ts-snippet] code');
+  const html = document.documentElement;
+
+  const defaultLight = html.dataset.lightTheme || 'nord';
+  const defaultDark = html.dataset.darkTheme || 'night';
+
+  function syncUi() {
+    const active = html.dataset.theme || defaultLight;
+    for (const btn of buttons) {
+      const isSelected = btn.dataset.tsTheme === active;
+      btn.setAttribute('aria-pressed', String(isSelected));
+    }
+    const scheme = DARK_THEMES.has(active) ? 'dark' : 'light';
+    if (statusEl) {
+      statusEl.innerHTML = `Active theme: <code>${active}</code> (${scheme} scheme)`;
+    }
+    if (snippetEl) {
+      const pair = getPairedTheme(active);
+      snippetEl.textContent = `"theme": { "light": "${pair.light}", "dark": "${pair.dark}", "customCssPath": "theme.css" }`;
+    }
+  }
+
+  function applyTheme(themeName) {
+    if (!LIGHT_THEMES.has(themeName) && !DARK_THEMES.has(themeName)) return;
+    html.dataset.theme = themeName;
+    try {
+      if (themeName === defaultLight || themeName === defaultDark) {
+        localStorage.setItem('np-theme', themeName);
+      } else {
+        localStorage.removeItem('np-theme');
+      }
+    } catch {
+      // Storage may be unavailable in restricted contexts.
+    }
+    syncUi();
+  }
+
+  for (const btn of buttons) {
+    btn.addEventListener('click', () => {
+      applyTheme(btn.dataset.tsTheme || defaultLight);
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      try {
+        localStorage.removeItem('np-theme');
+      } catch {
+        // Ignore storage errors.
+      }
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      html.dataset.theme = prefersDark ? defaultDark : defaultLight;
+      syncUi();
+    });
+  }
+
+  const observer = new MutationObserver(syncUi);
+  observer.observe(html, { attributes: true, attributeFilter: ['data-theme'] });
+
+  syncUi();
+
+  return {
+    updateTheme() {
+      syncUi();
+    },
+  };
+}

@@ -1,0 +1,14 @@
+
+# NotoPress generated distribution and local state
+_rendered/
+**/_thumbnails/
+/root.json
+/site.json
+/content/**/index.json
+.notopress/
+.notopress-sync.json
+.DS_Store
+.env
+.env.*
+!.env.example
+/registry.json

@@ -1,0 +1,147 @@
+/* NotoPress Official Site — Vault-local theme.css (served at /media/theme.css) */
+
+:root {
+  --np-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+/* Accessible high-contrast focus indicator across all themes */
+:where(a:any-link, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Editorial prose polish */
+.prose {
+  --tw-prose-code: var(--color-base-content);
+}
+
+.prose pre {
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box, 0.75rem);
+  font-family: var(--np-mono);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  padding: 1rem 1.2rem;
+}
+
+.prose :not(pre) > code {
+  font-family: var(--np-mono);
+  font-size: 0.86em;
+  font-weight: 500;
+  padding: 0.14rem 0.4rem;
+  border-radius: 0.35rem;
+  background: color-mix(in oklab, var(--color-base-200) 85%, var(--color-base-300));
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 80%, transparent);
+}
+
+.prose :not(pre) > code::before,
+.prose :not(pre) > code::after {
+  content: none;
+}
+
+.prose blockquote {
+  border-inline-start: 3px solid var(--color-primary);
+  background: color-mix(in oklab, var(--color-base-200) 55%, transparent);
+  padding: 0.85rem 1.15rem;
+  border-radius: 0 var(--radius-box, 0.75rem) var(--radius-box, 0.75rem) 0;
+  font-style: normal;
+}
+
+.prose blockquote p:first-child {
+  margin-top: 0;
+}
+
+.prose blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Hook cards (sidebar + collection top) */
+.np-hook-card {
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box, 0.75rem);
+  background: color-mix(in oklab, var(--color-base-200) 50%, var(--color-base-100));
+  padding: 1rem;
+  font-size: 0.85rem;
+}
+
+.np-hook-card-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+  margin: 0 0 0.65rem;
+}
+
+.np-hook-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.np-hook-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-block-size: 2rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.45rem;
+  color: var(--color-base-content);
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.np-hook-links a:hover {
+  border-color: var(--color-base-300);
+  background: var(--color-base-100);
+  color: var(--color-primary);
+}
+
+.np-hook-badge {
+  font-family: var(--np-mono);
+  font-size: 0.68rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-base-300);
+  opacity: 0.78;
+}
+
+.np-collection-tip {
+  margin-bottom: 1.75rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-box, 0.75rem);
+  border: 1px solid color-mix(in oklab, var(--color-primary) 35%, var(--color-base-300));
+  background: color-mix(in oklab, var(--color-primary) 7%, var(--color-base-100));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.np-collection-tip code {
+  font-family: var(--np-mono);
+  font-size: 0.82em;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.3rem;
+  background: var(--color-base-200);
+}
+
+/* Refined container framing for interactive widgets */
+.prose figure.np-widget {
+  background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+  border-color: var(--color-base-300);
+  padding: 1.15rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

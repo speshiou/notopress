@@ -1,0 +1,67 @@
+<div class="np-tabs" data-default-tab="{{defaultTab}}">
+  <div class="np-tablist" role="tablist" aria-label="NotoPress capability layers">
+    <button type="button" role="tab" id="np-tab-vault" data-tab="vault" aria-selected="true" tabindex="0">1. Vault Markdown</button>
+    <button type="button" role="tab" id="np-tab-config" data-tab="config" aria-selected="false" tabindex="-1">2. notopress.site.json</button>
+    <button type="button" role="tab" id="np-tab-widget" data-tab="widget" aria-selected="false" tabindex="-1">3. Custom Widgets</button>
+    <button type="button" role="tab" id="np-tab-worker" data-tab="worker" aria-selected="false" tabindex="-1">4. Edge Runtime</button>
+  </div>
+
+  <div class="np-tabpanels">
+    <div role="tabpanel" data-panel="vault" aria-labelledby="np-tab-vault" tabindex="0">
+      <div class="np-panel-inner">
+        <p class="np-panel-lead">Author in plain Obsidian Markdown—wikilinks, private transclusions, and typed widget fences resolve at build time without altering source files.</p>
+        <pre><code>---
+title: "Publish Your Markdown Vault"
+date: "2026-12-24T09:30:00.000Z"
+published: true
+---
+
+Read the [[showcase/agentic-workflow|Agentic Workflow]] guide.
+
+![[ownership-principles]]
+
+```widget:theme-studio
+mode: "compact"
+```</code></pre>
+      </div>
+    </div>
+
+    <div role="tabpanel" data-panel="config" aria-labelledby="np-tab-config" hidden="until-found">
+      <div class="np-panel-inner">
+        <p class="np-panel-lead">Portable presentation, routing, hooks, redirects, and link policies travel inside your Git vault—keeping credentials strictly out of version control.</p>
+        <pre><code>{
+  "domain": "notopress.com",
+  "template": "publication",
+  "theme": { "light": "nord", "dark": "night", "customCssPath": "theme.css" },
+  "noteIncludePaths": ["_includes"],
+  "rewrites": [{ "source": "showcase/:path*", "destination": "/:path*" }],
+  "redirects": [{ "source": "/docs/:slug", "destination": "/guides/:slug", "status": 301 }],
+  "linkRules": [{ "hostnames": ["github.com"], "target": "_blank", "rel": ["external"] }]
+}</code></pre>
+      </div>
+    </div>
+
+    <div role="tabpanel" data-panel="widget" aria-labelledby="np-tab-widget" hidden="until-found">
+      <div class="np-panel-inner">
+        <p class="np-panel-lead">Drop <code>render.html</code>, optional <code>client.js</code>, <code>style.css</code>, and <code>widget.json</code> into <code>_widgets/&lt;name&gt;/</code>. Zero Worker redeploys required.</p>
+        <pre><code>_widgets/theme-studio/
+├── widget.json   # Zod-checked prop types, enums &amp; strictProps
+├── render.html   # SSR HTML with escaped {{prop}} interpolation
+├── style.css     # Content-hashed → /media/_widgets/theme-studio.&lt;hash&gt;.css
+└── client.js     # Lazy ESM island exporting mount({ root, props, colorMode })</code></pre>
+      </div>
+    </div>
+
+    <div role="tabpanel" data-panel="worker" aria-labelledby="np-tab-worker" hidden="until-found">
+      <div class="np-panel-inner">
+        <p class="np-panel-lead">One lightweight Cloudflare Worker streams SSR HTML directly from R2—zero Markdown parsing at request time, dynamic sitemap/RSS, and immutable media caching.</p>
+        <pre><code>GET /customization
+  ├── 301 check: www.notopress.com → https://notopress.com
+  ├── Redirect check: notopress.site.json edge redirects
+  ├── R2 read: notopress/_rendered/showcase/customization.html
+  ├── Hono JSX SSR: publication template + matching _hooks slots
+  └── Lazy runtime: loads /assets/widgets/runtime.js only when widgets exist</code></pre>
+      </div>
+    </div>
+  </div>
+</div>
