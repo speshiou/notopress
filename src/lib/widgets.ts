@@ -244,9 +244,13 @@ export function renderWidgetPlaceholderHtml(block: ParsedWidgetBlock): string {
     ? minHeightClass
     : `${minHeightClass} flex items-center justify-center text-sm opacity-70`;
 
+  const styleLink = block.styleUrl && block.templateHtml !== undefined
+    ? `<link rel="stylesheet" href="${escapeHtml(block.styleUrl)}" />\n  `
+    : '';
+
   return [
     `<figure class="np-widget not-prose my-8 rounded-box border border-base-300 bg-base-200/40 p-4" data-widget="${escapeHtml(block.name)}"${srcAttr}${cssAttr} data-props="${serializedProps}">`,
-    `  <div data-widget-root class="${rootClass}">${innerHtml}</div>${captionHtml}`,
+    `  ${styleLink}<div data-widget-root class="${rootClass}">${innerHtml}</div>${captionHtml}`,
     '</figure>',
   ].join('\n');
 }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
@@ -43,6 +44,65 @@ export function mergeVaultSiteConfig({
   };
 }
 
+async function resolveCustomCssHash({
+  vaultPath,
+  customCssPath,
+  collectSourceArtifact,
+  deps,
+}: {
+  vaultPath: string;
+  customCssPath: string;
+  collectSourceArtifact?: CollectBuildArtifact;
+  deps: VaultSiteConfigDeps;
+}): Promise<string | undefined> {
+  const normalized = customCssPath.replace(/^\/+/, '');
+  const candidates = normalized.startsWith('public/')
+    ? [normalized]
+    : [`public/${normalized}`, normalized];
+
+  for (const relPath of candidates) {
+    const fullPath = deps.joinPath(vaultPath, relPath);
+    if (!(await deps.exists(fullPath))) continue;
+    try {
+      const content = await deps.readFile(fullPath, 'utf-8');
+      collectSourceArtifact?.(createBuildArtifact({ path: relPath, content }));
+      return createHash('sha256').update(content).digest('hex').slice(0, 10);
+    } catch (error: unknown) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') {
+        continue;
+      }
+      throw error;
+    }
+  }
+  return undefined;
+}
+
+async function attachCustomCssHash({
+  site,
+  collectSourceArtifact,
+  deps,
+}: {
+  site: Site;
+  collectSourceArtifact?: CollectBuildArtifact;
+  deps: VaultSiteConfigDeps;
+}): Promise<Site> {
+  if (!site.theme?.customCssPath) return site;
+  const customCssHash = await resolveCustomCssHash({
+    vaultPath: site.vaultPath,
+    customCssPath: site.theme.customCssPath,
+    collectSourceArtifact,
+    deps,
+  });
+  if (!customCssHash) return site;
+  return {
+    ...site,
+    theme: {
+      ...site.theme,
+      customCssHash,
+    },
+  };
+}
+
 export async function loadResolvedSiteConfig({
   site,
   collectSourceArtifact,
@@ -54,7 +114,10 @@ export async function loadResolvedSiteConfig({
 }): Promise<{ site: Site; vaultConfig: VaultSiteConfig | null }> {
   const configPath = deps.joinPath(site.vaultPath, SITE_CONFIG_FILENAME);
   if (!(await deps.exists(configPath))) {
-    return { site, vaultConfig: null };
+    return {
+      site: await attachCustomCssHash({ site, collectSourceArtifact, deps }),
+      vaultConfig: null,
+    };
   }
 
   let raw: string;
@@ -62,7 +125,10 @@ export async function loadResolvedSiteConfig({
     raw = await deps.readFile(configPath, 'utf-8');
   } catch (error: unknown) {
     if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') {
-      return { site, vaultConfig: null };
+      return {
+        site: await attachCustomCssHash({ site, collectSourceArtifact, deps }),
+        vaultConfig: null,
+      };
     }
     throw error;
   }
@@ -78,8 +144,9 @@ export async function loadResolvedSiteConfig({
 
   try {
     const vaultConfig = VaultSiteConfigSchema.parse(parsedJson);
+    const mergedSite = mergeVaultSiteConfig({ site, vaultConfig });
     return {
-      site: mergeVaultSiteConfig({ site, vaultConfig }),
+      site: await attachCustomCssHash({ site: mergedSite, collectSourceArtifact, deps }),
       vaultConfig,
     };
   } catch (error) {

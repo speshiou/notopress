@@ -45,6 +45,9 @@ function ensureWidgetStylesheet(cssUrl: string | undefined): void {
     return;
   }
   loadedStylesheets.add(cssUrl);
+  if (document.querySelector(`link[rel="stylesheet"][href="${cssUrl}"]`)) {
+    return;
+  }
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = cssUrl;

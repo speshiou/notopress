@@ -27,7 +27,7 @@ export const Document: FC<DocumentProps> = ({
 }) => {
   const hasWidgets = widgets.length > 0;
   const customCssHref = site.theme.customCssPath
-    ? `/media/${site.theme.customCssPath.replace(/^public\//, '').replace(/^\/+/, '')}`
+    ? `/media/${site.theme.customCssPath.replace(/^public\//, '').replace(/^\/+/, '')}${site.theme.customCssHash ? `?v=${encodeURIComponent(site.theme.customCssHash)}` : ''}`
     : undefined;
 
   return (

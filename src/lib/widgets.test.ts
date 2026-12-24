@@ -124,5 +124,25 @@ describe('widget:* block parsing and Markdown integration', () => {
     expect(interactiveResult.html).toContain('data-widget="sparkline"');
     expect(interactiveResult.html).toContain('data-widget-src="/media/_widgets/sparkline.abcdef1234.js"');
     expect(interactiveResult.html).toContain('data-widget-css="/media/_widgets/sparkline.1234567890.css"');
+
+    const ssrInteractiveWidgets = new Map([
+      [
+        'tabs',
+        {
+          name: 'tabs',
+          templateHtml: '<div class="tabs">Tab SSR</div>',
+          moduleUrl: '/media/_widgets/tabs.abcdef1234.js',
+          styleUrl: '/media/_widgets/tabs.1234567890.css',
+        },
+      ],
+    ]);
+    const ssrInteractiveResult = await renderMarkdownDocument({
+      markdown: '```widget:tabs\n```',
+      thumbnailSizes: [],
+      customWidgets: ssrInteractiveWidgets,
+    });
+    expect(ssrInteractiveResult.widgets).toEqual(['tabs']);
+    expect(ssrInteractiveResult.html).toContain('<link rel="stylesheet" href="/media/_widgets/tabs.1234567890.css" />');
+    expect(ssrInteractiveResult.html).toContain('<div class="tabs">Tab SSR</div>');
   });
 });

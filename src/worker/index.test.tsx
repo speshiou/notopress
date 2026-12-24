@@ -311,4 +311,26 @@ describe('Cloudflare Worker Hono SSR runtime', () => {
     const blockedRendered = await app.fetch(new Request('https://example.com/media/_rendered/content/about.html'), env);
     expect(blockedRendered.status).toBe(404);
   });
+
+  it('appends cache-busting query hash for customCssHash and serves versioned media immutably', async () => {
+    const { app, env } = createFixtureApp({
+      siteManifest: {
+        version: 1,
+        theme: {
+          light: 'nord',
+          dark: 'night',
+          customCssPath: 'theme.css',
+          customCssHash: 'a1b2c3d4e5',
+        },
+      },
+    });
+
+    const pageRes = await app.fetch(new Request('https://example.com/about'), env);
+    expect(pageRes.status).toBe(200);
+    expect(await pageRes.text()).toContain('href="/media/theme.css?v=a1b2c3d4e5"');
+
+    const cssRes = await app.fetch(new Request('https://example.com/media/theme.css?v=a1b2c3d4e5'), env);
+    expect(cssRes.status).toBe(200);
+    expect(cssRes.headers.get('Cache-Control')).toContain('immutable');
+  });
 });

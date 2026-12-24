@@ -18,6 +18,7 @@ export const SiteThemeSchema = z.object({
     .min(1)
     .refine(isSafeAssetPath, 'Theme customCssPath must be a safe relative path without ".." or hidden segments.')
     .optional(),
+  customCssHash: z.string().trim().min(1).optional(),
 });
 
 export const SiteBrandSchema = z.object({

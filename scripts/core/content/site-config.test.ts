@@ -51,4 +51,26 @@ describe('vault-owned notopress.site.json loader', () => {
     expect(result.site.redirects).toHaveLength(1);
     expect(result.site.hooks).toHaveLength(1);
   });
+
+  it('computes a content hash for theme.customCssPath and tracks it as a source artifact', async () => {
+    const files: Record<string, string> = {
+      '/vault/notopress.site.json': JSON.stringify({
+        theme: { light: 'nord', dark: 'night', customCssPath: 'theme.css' },
+      }),
+      '/vault/public/theme.css': 'body { color: teal; }',
+    };
+    const tracked: string[] = [];
+    const result = await loadResolvedSiteConfig({
+      site: baseSite,
+      collectSourceArtifact: (artifact) => tracked.push(artifact.path),
+      deps: {
+        exists: async (filePath) => filePath in files,
+        readFile: async (filePath) => files[filePath],
+        joinPath: (...parts) => parts.join('/'),
+      },
+    });
+
+    expect(tracked).toEqual(['notopress.site.json', 'public/theme.css']);
+    expect(result.site.theme?.customCssHash).toMatch(/^[a-f0-9]{10}$/);
+  });
 });

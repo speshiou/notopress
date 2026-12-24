@@ -70,9 +70,9 @@ function parseSlugSegments(pathname: string): string[] {
     });
 }
 
-function getAssetCacheControl(filePath: string): string {
+function getAssetCacheControl(filePath: string, versioned = false): string {
   const segments = filePath.split('/');
-  if (segments.includes(THUMBNAILS_DIR) || segments[0] === WIDGETS_DIR || segments[0] === HOOKS_DIR) {
+  if (versioned || segments.includes(THUMBNAILS_DIR) || segments[0] === WIDGETS_DIR || segments[0] === HOOKS_DIR) {
     return 'public, max-age=31536000, immutable';
   }
   return 'public, max-age=3600, stale-while-revalidate=86400';
@@ -82,10 +82,12 @@ async function serveVaultAssetResponse({
   config,
   filePath,
   ifNoneMatch,
+  versioned = false,
 }: {
   config: VaultConfig;
   filePath: string;
   ifNoneMatch?: string | null;
+  versioned?: boolean;
 }): Promise<Response | null> {
   const asset = await resolveVaultAsset({ config, filePath });
   if (!asset) return null;
@@ -93,7 +95,7 @@ async function serveVaultAssetResponse({
   const headers = new Headers({
     'Content-Type': asset.object.contentType || getContentType(filePath),
     'Content-Disposition': 'inline',
-    'Cache-Control': getAssetCacheControl(filePath),
+    'Cache-Control': getAssetCacheControl(filePath, versioned),
   });
   if (asset.object.etag) {
     headers.set('ETag', asset.object.etag);
@@ -271,10 +273,12 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
       .join('/');
 
     const config = buildVaultConfig(c);
+    const versioned = Boolean(new URL(c.req.url).searchParams.get('v'));
     const response = await serveVaultAssetResponse({
       config,
       filePath: decodedPath,
       ifNoneMatch: c.req.header('If-None-Match'),
+      versioned,
     });
     if (!response) return c.text('Not Found', 404);
     return response;
