@@ -64,4 +64,25 @@ describe("note link helpers", () => {
       embeds: [],
     });
   });
+
+  it("ignores wikilinks and embeds inside inline code spans and fenced code blocks", () => {
+    const markdown = [
+      "Embed with `![[inline-embed]]` or `` `[[double-backtick-link]]` ``.",
+      "",
+      "```",
+      "```",
+      "",
+      "```markdown",
+      "![[fenced-embed]]",
+      "[[fenced-link]]",
+      "```",
+      "",
+      "Real link [[real-note]] and real embed ![[real-embed]].",
+    ].join("\n");
+
+    expect(extractWikilinkTargets(markdown)).toEqual({
+      links: ["real-note"],
+      embeds: ["real-embed"],
+    });
+  });
 });

@@ -7,6 +7,7 @@ import { applyLinkRules } from './link-rules';
 import { getAssetUrl, getResponsiveImageAttributes, normalizeThumbnailSizes, type AssetUrlConfig } from "./responsive-images";
 import { isExternalOrInlineAsset, resolveMarkdownImagePaths, type ResolveImageAlias } from "./local-images";
 import { createNoteReferenceResolver, parseWikilinkContent, type NoteReference } from "./note-links";
+import { transformOutsideCode } from "./markdown-code";
 import { parseWidgetBlock, renderWidgetPlaceholderHtml, type CustomWidgetRegistry } from "./widgets";
 import type { PageHeading } from "./vault";
 
@@ -50,19 +51,6 @@ export type RenderedMarkdownDocument = {
   widgets: string[];
   headings: PageHeading[];
 };
-
-const CODE_SPAN_OR_FENCE_PATTERN = /(^|\n)([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t]*\3[ \t]*(?=\n|$)|$)|`[^`\n]+`/g;
-
-function transformOutsideCode(markdown: string, transform: (segment: string) => string): string {
-  const placeholders: string[] = [];
-  const masked = markdown.replace(CODE_SPAN_OR_FENCE_PATTERN, (match) => {
-    const token = `\uE000NOTOPRESS_CODE_${placeholders.length}\uE001`;
-    placeholders.push(match);
-    return token;
-  });
-  const transformed = transform(masked);
-  return transformed.replace(/\uE000NOTOPRESS_CODE_(\d+)\uE001/g, (_match, index) => placeholders[Number(index)] ?? '');
-}
 
 export function ensureImageBlockSeparation(markdown: string): string {
   return transformOutsideCode(markdown, (segment) =>

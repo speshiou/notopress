@@ -1,4 +1,5 @@
 import { getNoteHref, toPublicSlug } from "./rewrites";
+import { stripMarkdownCode } from "./markdown-code";
 
 export { getNoteHref };
 
@@ -40,13 +41,14 @@ function getLeafSlug(fullSlug: string): string {
 }
 
 export function extractWikilinkTargets(markdown: string): WikilinkTargets {
+  const sourceOutsideCode = stripMarkdownCode(markdown);
   const links = new Set<string>();
   const embeds = new Set<string>();
   const embedRegex = /!\[\[([^\]]+)\]\]/g;
   const linkRegex = /(^|[^!])\[\[([^\]]+)\]\]/g;
 
   let embedMatch: RegExpExecArray | null;
-  while ((embedMatch = embedRegex.exec(markdown)) !== null) {
+  while ((embedMatch = embedRegex.exec(sourceOutsideCode)) !== null) {
     const target = parseWikilinkContent({ content: embedMatch[1] }).target;
     if (target) {
       embeds.add(target);
@@ -54,7 +56,7 @@ export function extractWikilinkTargets(markdown: string): WikilinkTargets {
   }
 
   let linkMatch: RegExpExecArray | null;
-  while ((linkMatch = linkRegex.exec(markdown)) !== null) {
+  while ((linkMatch = linkRegex.exec(sourceOutsideCode)) !== null) {
     const target = parseWikilinkContent({ content: linkMatch[2] }).target;
     if (target) {
       links.add(target);

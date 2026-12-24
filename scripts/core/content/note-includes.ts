@@ -129,6 +129,20 @@ function buildPrivateSourcesBySlug({
   return sources;
 }
 
+function setReferencePreservingContent({
+  referencesByFullSlug,
+  reference,
+}: {
+  referencesByFullSlug: Map<string, NoteReference>;
+  reference: NoteReference;
+}): void {
+  const existing = referencesByFullSlug.get(reference.fullSlug);
+  if (existing?.content !== undefined) {
+    return;
+  }
+  referencesByFullSlug.set(reference.fullSlug, reference);
+}
+
 export async function collectNoteReferencesForLocalMarkdown({
   publicNoteReferences,
   privateNoteReferences = [],
@@ -161,14 +175,14 @@ export async function collectNoteReferencesForLocalMarkdown({
   for (const target of wikilinkTargets.links) {
     const reference = publicResolver.resolve({ target });
     if (reference) {
-      referencesByFullSlug.set(reference.fullSlug, reference);
+      setReferencePreservingContent({ referencesByFullSlug, reference });
     }
   }
 
   for (const target of wikilinkTargets.embeds) {
     const reference = embedResolver.resolve({ target });
     if (reference) {
-      referencesByFullSlug.set(reference.fullSlug, reference);
+      setReferencePreservingContent({ referencesByFullSlug, reference });
     }
   }
 
@@ -198,13 +212,13 @@ export async function collectNoteReferencesForLocalMarkdown({
       for (const nestedTarget of nestedTargets.links) {
         const nestedReference = publicResolver.resolve({ target: nestedTarget });
         if (nestedReference) {
-          referencesByFullSlug.set(nestedReference.fullSlug, nestedReference);
+          setReferencePreservingContent({ referencesByFullSlug, reference: nestedReference });
         }
       }
       for (const nestedTarget of nestedTargets.embeds) {
         const nestedReference = embedResolver.resolve({ target: nestedTarget });
         if (nestedReference) {
-          referencesByFullSlug.set(nestedReference.fullSlug, nestedReference);
+          setReferencePreservingContent({ referencesByFullSlug, reference: nestedReference });
         }
       }
       embedTargetsToFetch.push(...nestedTargets.embeds);
