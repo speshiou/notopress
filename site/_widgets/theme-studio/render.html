@@ -1,40 +1,37 @@
 <div class="np-ts" data-mode="{{mode}}">
   <div class="np-ts-header">
-    <div>
-      <p class="np-ts-kicker">Live DaisyUI v5 Theme Preview</p>
-      <p class="np-ts-subtitle">Click any compiled theme below to restyle this page in real time.</p>
-    </div>
+    <p class="np-ts-status" data-ts-status aria-live="polite">Active theme: <code>lofi</code></p>
     <button type="button" class="np-ts-reset" data-ts-reset>Reset to default</button>
   </div>
 
   <div class="np-ts-grid" role="group" aria-label="Compiled DaisyUI themes">
-    <button type="button" class="np-ts-btn" data-ts-theme="nord" data-scheme="light" aria-pressed="false">
-      <span class="np-ts-swatch" data-theme="nord" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="np-ts-meta"><strong>nord</strong><small>Light · Default</small></span>
-    </button>
-    <button type="button" class="np-ts-btn" data-ts-theme="night" data-scheme="dark" aria-pressed="false">
-      <span class="np-ts-swatch" data-theme="night" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="np-ts-meta"><strong>night</strong><small>Dark · Default</small></span>
-    </button>
-    <button type="button" class="np-ts-btn" data-ts-theme="corporate" data-scheme="light" aria-pressed="false">
-      <span class="np-ts-swatch" data-theme="corporate" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="np-ts-meta"><strong>corporate</strong><small>Light · Editorial</small></span>
+    <button type="button" class="np-ts-btn" data-ts-theme="lofi" data-scheme="light" aria-pressed="false">
+      <span class="np-ts-swatch" data-theme="lofi" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="np-ts-meta"><strong>lofi</strong><small>Light · Default</small></span>
     </button>
     <button type="button" class="np-ts-btn" data-ts-theme="business" data-scheme="dark" aria-pressed="false">
       <span class="np-ts-swatch" data-theme="business" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="np-ts-meta"><strong>business</strong><small>Dark · Editorial</small></span>
+      <span class="np-ts-meta"><strong>business</strong><small>Dark · Default</small></span>
     </button>
-    <button type="button" class="np-ts-btn" data-ts-theme="light" data-scheme="light" aria-pressed="false">
-      <span class="np-ts-swatch" data-theme="light" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="np-ts-meta"><strong>light</strong><small>Light · Classic</small></span>
+    <button type="button" class="np-ts-btn" data-ts-theme="nord" data-scheme="light" aria-pressed="false">
+      <span class="np-ts-swatch" data-theme="nord" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="np-ts-meta"><strong>nord</strong><small>Light · Nordic</small></span>
+    </button>
+    <button type="button" class="np-ts-btn" data-ts-theme="night" data-scheme="dark" aria-pressed="false">
+      <span class="np-ts-swatch" data-theme="night" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="np-ts-meta"><strong>night</strong><small>Dark · Midnight</small></span>
+    </button>
+    <button type="button" class="np-ts-btn" data-ts-theme="corporate" data-scheme="light" aria-pressed="false">
+      <span class="np-ts-swatch" data-theme="corporate" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="np-ts-meta"><strong>corporate</strong><small>Light · Crisp</small></span>
     </button>
     <button type="button" class="np-ts-btn" data-ts-theme="dark" data-scheme="dark" aria-pressed="false">
       <span class="np-ts-swatch" data-theme="dark" aria-hidden="true"><span></span><span></span><span></span></span>
       <span class="np-ts-meta"><strong>dark</strong><small>Dark · Classic</small></span>
     </button>
-    <button type="button" class="np-ts-btn" data-ts-theme="lofi" data-scheme="light" aria-pressed="false">
-      <span class="np-ts-swatch" data-theme="lofi" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="np-ts-meta"><strong>lofi</strong><small>Light · Mono</small></span>
+    <button type="button" class="np-ts-btn" data-ts-theme="light" data-scheme="light" aria-pressed="false">
+      <span class="np-ts-swatch" data-theme="light" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="np-ts-meta"><strong>light</strong><small>Light · Classic</small></span>
     </button>
     <button type="button" class="np-ts-btn" data-ts-theme="dim" data-scheme="dark" aria-pressed="false">
       <span class="np-ts-swatch" data-theme="dim" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -42,8 +39,5 @@
     </button>
   </div>
 
-  <div class="np-ts-footer">
-    <p class="np-ts-status" data-ts-status aria-live="polite">Active theme: <code>nord</code></p>
-    <pre class="np-ts-code" data-ts-snippet><code>"theme": { "light": "nord", "dark": "night", "customCssPath": "theme.css" }</code></pre>
-  </div>
+  <pre class="np-ts-code" data-ts-snippet><code>"theme": { "light": "lofi", "dark": "business", "customCssPath": "theme.css" }</code></pre>
 </div>

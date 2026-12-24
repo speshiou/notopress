@@ -1,0 +1,10 @@
+{
+  "strictProps": true,
+  "minHeightClass": "min-h-[260px]",
+  "props": {
+    "defaultView": {
+      "type": "string",
+      "enum": ["frame", "detail"]
+    }
+  }
+}

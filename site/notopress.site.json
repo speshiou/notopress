@@ -2,8 +2,8 @@
   "domain": "notopress.com",
   "template": "publication",
   "theme": {
-    "light": "nord",
-    "dark": "night",
+    "light": "lofi",
+    "dark": "business",
     "customCssPath": "theme.css"
   },
   "brand": {

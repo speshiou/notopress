@@ -1,113 +1,69 @@
 <div class="np-bento-wrap">
   <div class="np-bento-grid">
-    <article class="np-bento-card np-bento-span-7 np-bento-featured">
-      <header class="np-bento-head">
-        <span class="np-bento-tag">01 · Sovereignty</span>
-        <span class="np-bento-pill">Git + Any S3</span>
-      </header>
+    <article class="np-bento-cell">
+      <div class="np-bento-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7v6c0 5 3.4 7.7 8 9 4.6-1.3 8-4 8-9V7l-8-4Z"/><path d="m9.5 12.2 1.8 1.8 3.6-4"/></svg>
+      </div>
       <h3>
-        <a href="/features/data-ownership" class="np-card-link">100% Data Ownership — Zero CMS Lock-In</a>
+        <a href="/features/data-ownership" class="np-card-link">100% Data Ownership</a>
       </h3>
-      <p>
-        Your Markdown files, original images, and portable <code>notopress.site.json</code> stay inside your Git repo forever.
-        Object storage holds only reproducible build output—swap editors, buckets, or runtimes without migrating a database.
-      </p>
-      <footer class="np-bento-foot">
-        <span>Read Data Ownership <span aria-hidden="true">→</span></span>
-      </footer>
+      <p>Plain Markdown, original media, and portable config stay in Git. Swap editors, buckets, or runtimes without migrating a database.</p>
+      <span class="np-bento-link" aria-hidden="true">Data ownership →</span>
     </article>
 
-    <article class="np-bento-card np-bento-span-5">
-      <header class="np-bento-head">
-        <span class="np-bento-tag">02 · Agentic Safety</span>
-        <span class="np-bento-pill">Fail-Closed</span>
-      </header>
+    <article class="np-bento-cell">
+      <div class="np-bento-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M5 12h9M5 17h6"/><path d="m16 15 2 2 4-4"/></svg>
+      </div>
       <h3>
-        <a href="/agentic-workflow" class="np-card-link">Deterministic Plan → Review → Apply</a>
+        <a href="/agentic-workflow" class="np-card-link">Fail-Closed Agent Deploys</a>
       </h3>
-      <p>
-        Auto-managed vault <code>AGENTS.md</code> rules, read-only <code>--dry-run</code> plans, and SHA-256 <code>--expect</code> fingerprints abort immediately if anything drifts before publish.
-      </p>
-      <footer class="np-bento-foot">
-        <span>Try Plan Simulator <span aria-hidden="true">→</span></span>
-      </footer>
+      <p>Auto-managed <code>AGENTS.md</code>, read-only <code>--dry-run</code> plans, and SHA-256 <code>--expect</code> locks abort immediately on drift.</p>
+      <span class="np-bento-link" aria-hidden="true">Plan simulator →</span>
     </article>
 
-    <article class="np-bento-card np-bento-span-4">
-      <header class="np-bento-head">
-        <span class="np-bento-tag">03 · Extensibility</span>
-      </header>
+    <article class="np-bento-cell">
+      <div class="np-bento-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 13v8M13 17h8"/></svg>
+      </div>
       <h3>
         <a href="/customization" class="np-card-link">Zero-Redeploy Widgets &amp; Hooks</a>
       </h3>
-      <p>
-        Drop zero-JS SSR components or ESM islands in <code>_widgets/</code> and inject into 8 layout slots via <code>_hooks/</code>—just run <code>sync</code>.
-      </p>
-      <footer class="np-bento-foot">
-        <span>Explore Customization <span aria-hidden="true">→</span></span>
-      </footer>
+      <p>Ship zero-JS SSR blocks or lazy ESM islands from <code>_widgets/</code> and inject into 8 layout slots via <code>_hooks/</code>—just sync.</p>
+      <span class="np-bento-link" aria-hidden="true">Customization →</span>
     </article>
 
-    <article class="np-bento-card np-bento-span-4">
-      <header class="np-bento-head">
-        <span class="np-bento-tag">04 · Responsive Media</span>
-      </header>
+    <article class="np-bento-cell">
+      <div class="np-bento-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 15-4.5-4.5a1.4 1.4 0 0 0-2 0L6 19"/></svg>
+      </div>
       <h3>
-        <a href="#responsive-thumbnails-and-brand-media" class="np-card-link">Automatic Sharp WebP Thumbnails</a>
+        <a href="#responsive-webp-thumbnails" class="np-card-link">Automatic WebP Thumbnails</a>
       </h3>
-      <p>
-        Author one high-res PNG, JPEG, or WebP in Git. Build generates <code>320w</code>–<code>1280w</code> WebP thumbnails and rewrites <code>srcset</code> automatically.
-      </p>
-      <footer class="np-bento-foot">
-        <span>Inspect Live Demo Below <span aria-hidden="true">↓</span></span>
-      </footer>
+      <p>Keep one original JPEG, PNG, or WebP in Git. Sharp compiles <code>320w</code>–<code>1280w</code> variants and injects <code>srcset</code> at build time.</p>
+      <span class="np-bento-link" aria-hidden="true">Compare variants ↓</span>
     </article>
 
-    <article class="np-bento-card np-bento-span-4">
-      <header class="np-bento-head">
-        <span class="np-bento-tag">05 · Authoring</span>
-      </header>
+    <article class="np-bento-cell">
+      <div class="np-bento-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4"/><path d="M15 6h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4"/><path d="M8 12h8"/></svg>
+      </div>
       <h3>
-        <a href="/features/markdown-and-routing" class="np-card-link">Partials, Wikilinks &amp; Clean Routing</a>
+        <a href="/features/markdown-and-routing" class="np-card-link">Partials, Wikilinks &amp; Routing</a>
       </h3>
-      <p>
-        Embed private <code>_includes/</code> snippets via <code>![[partial]]</code>, resolve <code>[[wikilinks]]</code>, and declare rewrites, 301 redirects, and locales in JSON.
-      </p>
-      <footer class="np-bento-foot">
-        <span>See Routing Features <span aria-hidden="true">→</span></span>
-      </footer>
+      <p>Transclude private <code>_includes/</code> notes with <code>![[partial]]</code>, resolve <code>[[wikilinks]]</code>, and declare rewrites and 301s in JSON.</p>
+      <span class="np-bento-link" aria-hidden="true">Routing &amp; syntax →</span>
     </article>
 
-    <article class="np-bento-card np-bento-span-6">
-      <header class="np-bento-head">
-        <span class="np-bento-tag">06 · Built-In Runtime</span>
-        <span class="np-bento-pill">Hono JSX SSR</span>
-      </header>
+    <article class="np-bento-cell">
+      <div class="np-bento-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+      </div>
       <h3>
-        <a href="/features/edge-runtime" class="np-card-link">Pre-Rendered SSR Runtime with SEO Built In</a>
+        <a href="/features/multi-target-adapters" class="np-card-link">Edge SSR &amp; Platform Adapters</a>
       </h3>
-      <p>
-        Zero runtime Markdown parsing. Serves pre-rendered HTML with ETag caching, JSON-LD, OpenGraph, <code>/sitemap.xml</code>, and <code>/feed.xml</code>—ready for edge hosting like Cloudflare Workers.
-      </p>
-      <footer class="np-bento-foot">
-        <span>Explore SSR Runtime <span aria-hidden="true">→</span></span>
-      </footer>
-    </article>
-
-    <article class="np-bento-card np-bento-span-6">
-      <header class="np-bento-head">
-        <span class="np-bento-tag">07 · Multi-Target</span>
-        <span class="np-bento-pill">Pluggable Adapters</span>
-      </header>
-      <h3>
-        <a href="/features/multi-target-adapters" class="np-card-link">Publish the Same Vault to WordPress &amp; Beyond</a>
-      </h3>
-      <p>
-        Isolated <code>ContentPlatformAdapter</code> modules transform canonical Markdown into native Gutenberg blocks and upload media via API—without polluting your vault or core runtime.
-      </p>
-      <footer class="np-bento-foot">
-        <span>View Adapter Model <span aria-hidden="true">→</span></span>
-      </footer>
+      <p>Serve pre-rendered Hono SSR pages with SEO &amp; RSS built in, or publish the same canonical vault to WordPress via adapters.</p>
+      <span class="np-bento-link" aria-hidden="true">Runtime &amp; adapters →</span>
     </article>
   </div>
 </div>

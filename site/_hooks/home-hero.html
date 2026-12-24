@@ -1,107 +1,80 @@
 <section data-home-landing class="np-hero" aria-labelledby="np-hero-title">
   <div class="np-hero-grid">
     <div class="np-hero-copy">
-      <div class="np-hero-eyebrow">
-        <span class="np-hero-dot" aria-hidden="true"></span>
-        <span>Open-Source · MIT Licensed · Zero Vendor Lock-In</span>
-      </div>
+      <p class="np-hero-kicker">Open Source · MIT · Local-First Publishing</p>
 
       <h1 id="np-hero-title" class="np-hero-title">
         Own your Markdown.<br>
-        <span class="np-hero-accent">Publish like a product.</span>
+        Publish <em>without&nbsp;lock&#8209;in.</em>
       </h1>
 
       <p class="np-hero-lead">
-        Keep plain Markdown, original media, and portable config in Git—edit in any editor or with AI agents.
-        NotoPress compiles responsive WebP images, zero-redeploy widgets, layout hooks, and deterministic deploys to any S3-compatible bucket or publishing adapter.
+        Plain Markdown, original media, and portable config stay in your Git repository forever.
+        NotoPress compiles responsive WebP thumbnails, zero-redeploy widgets, layout hooks, and verifiable deploys to any S3-compatible bucket or adapter.
       </p>
 
       <div class="np-hero-actions">
         <a href="/guides/getting-started" class="np-btn np-btn-primary">
-          Get Started in 5 Min <span aria-hidden="true">→</span>
-        </a>
-        <a href="/customization" class="np-btn np-btn-secondary">
-          Explore Live Customization
+          Get Started <span aria-hidden="true">→</span>
         </a>
         <a
           href="https://github.com/speshiou/notopress/tree/main/site"
           target="_blank"
           rel="external noopener"
-          class="np-btn np-btn-ghost"
+          class="np-btn np-btn-secondary"
         >
-          Browse <code>site/</code> on GitHub <span aria-hidden="true">↗</span>
+          Inspect <code>site/</code> on GitHub <span aria-hidden="true">↗</span>
         </a>
       </div>
-
-      <p class="np-hero-note">
-        <strong>Proof in production:</strong> this landing page, its theme switcher, bento grid, and subpage docs all run on the stock NotoPress runtime—styled purely from files inside <code>site/</code>.
-      </p>
     </div>
 
-    <div class="np-hero-stage" aria-label="Live NotoPress vault structure and deploy preview">
-      <div class="np-stage-chrome">
-        <span class="np-stage-lights" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="np-stage-path">notopress/site/</span>
-        <span class="np-stage-pill">live vault</span>
+    <aside class="np-manifest" aria-label="Live NotoPress site manifest">
+      <div class="np-manifest-head">
+        <strong>notopress/site/</strong>
+        <span>Stock runtime · Zero fork</span>
       </div>
 
-      <div class="np-stage-body">
-        <div class="np-stage-brand">
-          <img
-            src="/media/favicon.svg"
-            alt=""
-            width="38"
-            height="38"
-            class="np-stage-logo"
-          />
-          <div>
-            <strong>notopress.com</strong>
-            <span>Stock Hono SSR runtime · Zero fork</span>
-          </div>
+      <ul class="np-manifest-rows">
+        <li>
+          <code>content/page.md</code>
+          <span>Landing route <code>/</code></span>
+        </li>
+        <li>
+          <code>content/editorial-specimen.jpg</code>
+          <span>Sharp 4× WebP srcset</span>
+        </li>
+        <li>
+          <code>_widgets/thumbnail-strip/</code>
+          <span>Resolution comparison island</span>
+        </li>
+        <li>
+          <code>_widgets/theme-studio/</code>
+          <span>Live 8-theme switcher</span>
+        </li>
+        <li>
+          <code>_hooks/home-hero.html</code>
+          <span>Scoped <code>article-before</code> slot</span>
+        </li>
+        <li>
+          <code>_includes/*.md</code>
+          <span>Private <code>![[partials]]</code></span>
+        </li>
+      </ul>
+
+      <div class="np-manifest-cli" role="region" aria-label="Deterministic sync preview">
+        <div class="np-cli-cmd">
+          <b aria-hidden="true">$</b>
+          <code>npm run sync -- notopress --dry-run</code>
         </div>
-
-        <ul class="np-stage-tree">
-          <li>
-            <code>content/page.md</code>
-            <span>Landing route <em>/</em></span>
-          </li>
-          <li>
-            <code>content/*.png</code>
-            <span>Sharp <em>4× WebP srcset</em></span>
-          </li>
-          <li>
-            <code>_widgets/bento-showcase/</code>
-            <span>Zero-JS <em>SSR island</em></span>
-          </li>
-          <li>
-            <code>_widgets/theme-studio/</code>
-            <span>Interactive <em>ESM island</em></span>
-          </li>
-          <li>
-            <code>_hooks/home-hero.html</code>
-            <span>Slot <em>article-before</em></span>
-          </li>
-          <li>
-            <code>_includes/*.md</code>
-            <span>Private <em>![[partials]]</em></span>
-          </li>
-        </ul>
-
-        <div class="np-stage-cli" role="region" aria-label="Deterministic sync example">
-          <div class="np-cli-line">
-            <span class="np-cli-prompt" aria-hidden="true">$</span>
-            <code>npm run sync -- notopress --dry-run</code>
-          </div>
-          <div class="np-cli-out">
-            <span class="np-cli-ok">✓ Plan 6413b37c…</span>
-            <span>0 drift · ready for <code>--expect</code></span>
-          </div>
+        <div class="np-cli-res">
+          <em>✓ Plan verified</em>
+          <span>0 drift · ready for <code>--expect</code></span>
         </div>
       </div>
-    </div>
+    </aside>
   </div>
 
-  <dl class="np-hero-proof" aria-label="Core architectural guarantees">
+  <dl class="np-hero-specs" aria-label="Core architectural guarantees">
     <div>
       <dt>Any Editor</dt>
       <dd>VS Code, Neovim, Cursor, Obsidian, or AI agents</dd>
@@ -112,11 +85,11 @@
     </div>
     <div>
       <dt>Zero-Redeploy UI</dt>
-      <dd>8 live themes, <code>theme.css</code>, <code>_hooks/</code> &amp; <code>_widgets/</code></dd>
+      <dd>8 live themes, custom CSS, hooks &amp; islands</dd>
     </div>
     <div>
-      <dt>Agent-Safe Deploys</dt>
-      <dd>Read-only <code>--dry-run</code> + SHA-256 <code>--expect</code></dd>
+      <dt>Fail-Closed Deploys</dt>
+      <dd>Read-only dry runs + SHA-256 plan locks</dd>
     </div>
   </dl>
 </section>

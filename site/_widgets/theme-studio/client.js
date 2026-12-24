@@ -1,12 +1,12 @@
-const LIGHT_THEMES = new Set(['nord', 'corporate', 'light', 'lofi']);
-const DARK_THEMES = new Set(['night', 'business', 'dark', 'dim']);
+const LIGHT_THEMES = new Set(['lofi', 'nord', 'corporate', 'light']);
+const DARK_THEMES = new Set(['business', 'night', 'dark', 'dim']);
 
 function getPairedTheme(theme) {
+  if (theme === 'lofi' || theme === 'business') return { light: 'lofi', dark: 'business' };
   if (theme === 'nord' || theme === 'night') return { light: 'nord', dark: 'night' };
-  if (theme === 'corporate' || theme === 'business') return { light: 'corporate', dark: 'business' };
-  if (theme === 'light' || theme === 'dark') return { light: 'light', dark: 'dark' };
-  if (theme === 'lofi' || theme === 'dim') return { light: 'lofi', dark: 'dim' };
-  return { light: 'nord', dark: 'night' };
+  if (theme === 'corporate' || theme === 'dark') return { light: 'corporate', dark: 'dark' };
+  if (theme === 'light' || theme === 'dim') return { light: 'light', dark: 'dim' };
+  return { light: 'lofi', dark: 'business' };
 }
 
 export function mount({ root }) {
@@ -16,8 +16,8 @@ export function mount({ root }) {
   const snippetEl = root.querySelector('[data-ts-snippet] code');
   const html = document.documentElement;
 
-  const defaultLight = html.dataset.lightTheme || 'nord';
-  const defaultDark = html.dataset.darkTheme || 'night';
+  const defaultLight = html.dataset.lightTheme || 'lofi';
+  const defaultDark = html.dataset.darkTheme || 'business';
 
   function syncUi() {
     const active = html.dataset.theme || defaultLight;
@@ -27,7 +27,7 @@ export function mount({ root }) {
     }
     const scheme = DARK_THEMES.has(active) ? 'dark' : 'light';
     if (statusEl) {
-      statusEl.innerHTML = `Active theme: <code>${active}</code> (${scheme} scheme)`;
+      statusEl.innerHTML = `Active theme: <code>${active}</code> · ${scheme} scheme`;
     }
     if (snippetEl) {
       const pair = getPairedTheme(active);
