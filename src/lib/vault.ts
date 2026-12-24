@@ -2,8 +2,20 @@ import { z } from 'zod';
 import { isSafeAssetPath } from '../domain/asset-path';
 import { ContentTaxonomiesSchema } from '../domain/content-metadata';
 import { SiteLocalesSchema, type SiteLocales } from '../domain/locales';
-import { SitePresentationSchema } from '../domain/site-config';
-import { INDEX_JSON, INDEX_SLUG, NOTOPRESS_DIR, RENDERED_DIR, ROOT_JSON } from './constants';
+import { SiteManifestSchema, SitePresentationSchema, type SiteManifest } from '../domain/site-config';
+import {
+  HOOKS_DIR,
+  INDEX_JSON,
+  INDEX_SLUG,
+  NOTOPRESS_DIR,
+  RENDERED_DIR,
+  RENDERED_HOOKS_SUBDIR,
+  RENDERED_WIDGETS_SUBDIR,
+  ROOT_JSON,
+  SITE_CONFIG_FILENAME,
+  SITE_MANIFEST_JSON,
+  WIDGETS_DIR,
+} from './constants';
 import {
   getDirectoryIndexFilePath,
   getRenderedContentHtmlPath,
@@ -89,10 +101,10 @@ export type VaultContent =
 export type VaultConfig = {
   storage: VaultStorage;
   vaultRoot: string;
-  cache?: Map<string, VaultIndex | null>;
+  cache?: Map<string, VaultIndex | SiteManifest | null>;
 };
 
-async function fetchIndex<T extends VaultIndex>(
+async function fetchJsonArtifact<T extends VaultIndex | SiteManifest>(
   config: VaultConfig,
   cacheKey: string,
   fileName: string,
@@ -127,7 +139,11 @@ async function fetchIndex<T extends VaultIndex>(
 }
 
 export async function fetchRootIndex(config: VaultConfig): Promise<VaultRootIndex | null> {
-  return fetchIndex(config, 'ROOT', ROOT_JSON, VaultRootIndexSchema);
+  return fetchJsonArtifact(config, 'ROOT', ROOT_JSON, VaultRootIndexSchema);
+}
+
+export async function fetchSiteManifest(config: VaultConfig): Promise<SiteManifest | null> {
+  return fetchJsonArtifact(config, 'SITE_MANIFEST', SITE_MANIFEST_JSON, SiteManifestSchema);
 }
 
 export async function fetchDirectoryIndex(
@@ -137,7 +153,7 @@ export async function fetchDirectoryIndex(
 ): Promise<VaultDirectoryIndex | null> {
   if (!subPath) return fetchRootIndex(config);
   const indexFile = getDirectoryIndexFilePath({ indexKey: subPath, locales });
-  return fetchIndex(config, subPath, indexFile, VaultDirectoryIndexSchema);
+  return fetchJsonArtifact(config, subPath, indexFile, VaultDirectoryIndexSchema);
 }
 
 async function fetchRenderedHtml(
@@ -227,6 +243,20 @@ function collectionPagesForDirectory({
   });
 }
 
+function resolveCompiledClientAssetKey(vaultRoot: string, normalized: string): string | null {
+  const segments = normalized.split('/');
+  if (segments.length !== 2) return null;
+  const [dir, file] = segments;
+  if (!file || !/^[a-z0-9][a-z0-9._-]*$/.test(file)) return null;
+  if (dir === WIDGETS_DIR && (file.endsWith('.js') || file.endsWith('.css'))) {
+    return `${vaultRoot}/${RENDERED_DIR}/${RENDERED_WIDGETS_SUBDIR}/${file}`;
+  }
+  if (dir === HOOKS_DIR && file.endsWith('.js')) {
+    return `${vaultRoot}/${RENDERED_DIR}/${RENDERED_HOOKS_SUBDIR}/${file}`;
+  }
+  return null;
+}
+
 export function isAllowedVaultAssetPath(filePath: string): boolean {
   if (!isSafeAssetPath(filePath)) return false;
   const segments = filePath.split('/');
@@ -234,8 +264,19 @@ export function isAllowedVaultAssetPath(filePath: string): boolean {
   const lastSegment = segments[segments.length - 1];
   if (!firstSegment || !lastSegment) return false;
   if (firstSegment === RENDERED_DIR || firstSegment === NOTOPRESS_DIR || firstSegment === '.git') return false;
+  if (firstSegment === WIDGETS_DIR || firstSegment === HOOKS_DIR) {
+    return resolveCompiledClientAssetKey('vault', filePath) !== null;
+  }
   if (segments.some((segment) => segment === '.git' || segment === NOTOPRESS_DIR || segment === '.DS_Store')) return false;
-  if (lastSegment === ROOT_JSON || lastSegment === INDEX_JSON || /\.md$/i.test(lastSegment)) return false;
+  if (
+    lastSegment === ROOT_JSON
+    || lastSegment === INDEX_JSON
+    || lastSegment === SITE_MANIFEST_JSON
+    || lastSegment === SITE_CONFIG_FILENAME
+    || /\.md$/i.test(lastSegment)
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -249,6 +290,11 @@ export async function resolveVaultAsset({
   const normalized = filePath.replace(/^\/+/, '');
   if (!isAllowedVaultAssetPath(normalized) || !config.storage.getObject) {
     return null;
+  }
+  const compiledKey = resolveCompiledClientAssetKey(config.vaultRoot, normalized);
+  if (compiledKey) {
+    const object = await config.storage.getObject(compiledKey);
+    return object ? { key: compiledKey, object } : null;
   }
   const candidateKeys = [
     `${config.vaultRoot}/public/${normalized}`,

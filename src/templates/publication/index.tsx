@@ -1,7 +1,9 @@
 import type { FC } from 'hono/jsx';
 import { INDEX_SLUG } from '../../lib/constants';
+import { resolveSlotHooks, type HookRenderContext } from '../../lib/hooks';
 import { getNoteHref } from '../../lib/rewrites';
 import { Document } from '../Document';
+import { Slot } from '../Slot';
 import type {
   ResolvedSiteConfig,
   TemplateArticleProps,
@@ -140,17 +142,24 @@ const PublicationHeader: FC<{
   );
 };
 
-const PublicationFooter: FC<{ site: ResolvedSiteConfig; feedHref: string }> = ({ site, feedHref }) => (
+const PublicationFooter: FC<{
+  site: ResolvedSiteConfig;
+  feedHref: string;
+  hookContext: HookRenderContext;
+}> = ({ site, feedHref, hookContext }) => (
   <footer class="mt-20 border-t border-base-300 bg-base-200/40">
-    <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 text-sm text-base-content/70 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-      <div class="space-y-1">
-        <p class="font-semibold text-base-content">{site.brand.name}</p>
-        {site.brand.tagline && <p class="max-w-xl text-xs">{site.brand.tagline}</p>}
-      </div>
-      <div class="flex flex-wrap items-center gap-4 text-xs">
-        <a href={feedHref} class="link link-hover">RSS Feed</a>
-        <a href="/sitemap.xml" class="link link-hover">Sitemap</a>
-        <span>{site.brand.footerNote || `© ${new Date().getFullYear()} ${site.brand.name}`}</span>
+    <div class="mx-auto max-w-6xl px-4 py-10 text-sm text-base-content/70 sm:px-6 lg:px-8">
+      <Slot hooks={site.hooks} name="footer" context={hookContext} />
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="space-y-1">
+          <p class="font-semibold text-base-content">{site.brand.name}</p>
+          {site.brand.tagline && <p class="max-w-xl text-xs">{site.brand.tagline}</p>}
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+          <a href={feedHref} class="link link-hover">RSS Feed</a>
+          <a href="/sitemap.xml" class="link link-hover">Sitemap</a>
+          <span>{site.brand.footerNote || `© ${new Date().getFullYear()} ${site.brand.name}`}</span>
+        </div>
       </div>
     </div>
   </footer>
@@ -162,6 +171,7 @@ export const PublicationArticlePage: FC<TemplateArticleProps> = ({
   metadata,
   renderedHtml,
   locale,
+  hookContext,
   translations,
 }) => {
   const publishedDate = new Date(metadata.date);
@@ -174,6 +184,8 @@ export const PublicationArticlePage: FC<TemplateArticleProps> = ({
   );
   const headings = metadata.headings ?? [];
   const showToc = headings.length >= 2;
+  const hasSidebarHooks = resolveSlotHooks({ hooks: site.hooks, slot: 'article-sidebar', context: hookContext }).length > 0;
+  const showSidebar = showToc || hasSidebarHooks;
   const isHomePage = (metadata.publicSlug ?? metadata.slug) === INDEX_SLUG;
   const sectionSlug = metadata.publicSlug?.includes('/') ? metadata.publicSlug.split('/')[0] : undefined;
   const sectionLabel = sectionSlug
@@ -182,7 +194,7 @@ export const PublicationArticlePage: FC<TemplateArticleProps> = ({
   const labels = getPublicationLabels(locale);
 
   return (
-    <Document site={site} seo={seo} locale={locale} widgets={metadata.widgets}>
+    <Document site={site} seo={seo} locale={locale} hookContext={hookContext} widgets={metadata.widgets}>
       <div class="flex min-h-screen flex-col">
         <PublicationHeader
           site={site}
@@ -206,7 +218,7 @@ export const PublicationArticlePage: FC<TemplateArticleProps> = ({
             </div>
           )}
 
-          <div class={showToc ? 'grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_240px]' : 'mx-auto max-w-3xl'}>
+          <div class={showSidebar ? 'grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_240px]' : 'mx-auto max-w-3xl'}>
             <div class="min-w-0">
               <header class="mb-10 border-b border-base-300 pb-8">
                 {metadata.categories && metadata.categories.length > 0 && (
@@ -250,39 +262,48 @@ export const PublicationArticlePage: FC<TemplateArticleProps> = ({
                 )}
               </header>
 
+              <Slot hooks={site.hooks} name="article-before" context={hookContext} />
+
               <article
                 class="prose prose-base sm:prose-lg max-w-none"
                 dangerouslySetInnerHTML={{ __html: renderedHtml }}
               />
+
+              <Slot hooks={site.hooks} name="article-after" context={hookContext} />
             </div>
 
-            {showToc && (
-              <aside class="hidden xl:block" aria-label="Table of contents">
-                <div class="sticky top-24 rounded-box border border-base-300 bg-base-200/40 p-4">
-                  <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/60">
-                    {labels.toc}
-                  </p>
-                  <nav>
-                    <ul class="space-y-2 text-sm">
-                      {headings.map((heading) => (
-                        <li key={heading.id} class={heading.depth >= 3 ? 'pl-3 text-xs' : undefined}>
-                          <a
-                            href={`#${heading.id}`}
-                            class="block leading-snug text-base-content/70 transition-colors hover:text-primary"
-                          >
-                            {heading.text}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </nav>
+            {showSidebar && (
+              <aside class="hidden xl:block" aria-label="Sidebar">
+                <div class="sticky top-24 space-y-6">
+                  {showToc && (
+                    <div class="rounded-box border border-base-300 bg-base-200/40 p-4">
+                      <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/60">
+                        {labels.toc}
+                      </p>
+                      <nav aria-label="Table of contents">
+                        <ul class="space-y-2 text-sm">
+                          {headings.map((heading) => (
+                            <li key={heading.id} class={heading.depth >= 3 ? 'pl-3 text-xs' : undefined}>
+                              <a
+                                href={`#${heading.id}`}
+                                class="block leading-snug text-base-content/70 transition-colors hover:text-primary"
+                              >
+                                {heading.text}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </nav>
+                    </div>
+                  )}
+                  <Slot hooks={site.hooks} name="article-sidebar" context={hookContext} />
                 </div>
               </aside>
             )}
           </div>
         </main>
 
-        <PublicationFooter site={site} feedHref={seo.feedHref} />
+        <PublicationFooter site={site} feedHref={seo.feedHref} hookContext={hookContext} />
       </div>
     </Document>
   );
@@ -295,10 +316,11 @@ export const PublicationCollectionPage: FC<TemplateCollectionProps> = ({
   requestedSlug,
   pages,
   locale,
+  hookContext,
 }) => {
   const labels = getPublicationLabels(locale);
   return (
-  <Document site={site} seo={seo} locale={locale}>
+  <Document site={site} seo={seo} locale={locale} hookContext={hookContext}>
     <div class="flex min-h-screen flex-col">
       <PublicationHeader site={site} currentPath={requestedSlug ? `/${requestedSlug}` : '/'} locale={locale} />
 
@@ -318,6 +340,8 @@ export const PublicationCollectionPage: FC<TemplateCollectionProps> = ({
             </span>
           </div>
         </header>
+
+        <Slot hooks={site.hooks} name="collection-top" context={hookContext} />
 
         {pages.length > 0 ? (
           <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -361,7 +385,7 @@ export const PublicationCollectionPage: FC<TemplateCollectionProps> = ({
         )}
       </main>
 
-      <PublicationFooter site={site} feedHref={seo.feedHref} />
+      <PublicationFooter site={site} feedHref={seo.feedHref} hookContext={hookContext} />
     </div>
   </Document>
   );
@@ -372,10 +396,11 @@ export const PublicationNotFoundPage: FC<TemplateNotFoundProps> = ({
   seo,
   pathname,
   locale,
+  hookContext,
 }) => {
   const labels = getPublicationLabels(locale);
   return (
-  <Document site={site} seo={seo} locale={locale}>
+  <Document site={site} seo={seo} locale={locale} hookContext={hookContext}>
     <div class="flex min-h-screen flex-col">
       <PublicationHeader site={site} locale={locale} />
       <main class="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 py-24 text-center">
@@ -386,7 +411,7 @@ export const PublicationNotFoundPage: FC<TemplateNotFoundProps> = ({
         </p>
         <a href="/" class="btn btn-primary btn-sm mt-8">{labels.backHome}</a>
       </main>
-      <PublicationFooter site={site} feedHref={seo.feedHref} />
+      <PublicationFooter site={site} feedHref={seo.feedHref} hookContext={hookContext} />
     </div>
   </Document>
   );

@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'fs/promises';
 import path from 'path';
 import { RENDERED_DIR } from '../../../src/lib/constants';
 import { renderMarkdownDocument } from '../../../src/lib/markdown';
+import type { CustomWidgetRegistry } from '../../../src/lib/widgets';
 import type { PageHeading, VaultDirectoryIndex, VaultRootIndex } from '../../../src/lib/vault';
 import { type NoteReferenceInput } from '../../../src/lib/note-links';
 import { isRouteWinner } from '../../../src/lib/rewrites';
@@ -103,6 +104,7 @@ export async function generateRenderedContent({
   linkRules,
   locales,
   noteIncludePaths,
+  customWidgets,
   dryRun,
   logger = console,
   collectArtifact,
@@ -120,6 +122,7 @@ export async function generateRenderedContent({
   linkRules?: readonly LinkRule[];
   locales?: SiteLocales;
   noteIncludePaths?: readonly string[];
+  customWidgets?: CustomWidgetRegistry;
   dryRun: boolean;
   logger?: Logger;
   collectArtifact?: CollectBuildArtifact;
@@ -174,6 +177,7 @@ export async function generateRenderedContent({
       assetFiles,
       responsiveImageWidths: rootIndex.responsiveImageWidths,
       noteReferences,
+      customWidgets,
       assetUrlConfig: {
         imageHost,
         siteId,

@@ -1,4 +1,12 @@
-import { ROOT_JSON, INDEX_JSON, RENDERED_DIR, THUMBNAILS_DIR } from '../../../src/lib/constants';
+import {
+  ROOT_JSON,
+  SITE_MANIFEST_JSON,
+  INDEX_JSON,
+  RENDERED_DIR,
+  RENDERED_HOOKS_SUBDIR,
+  RENDERED_WIDGETS_SUBDIR,
+  THUMBNAILS_DIR,
+} from '../../../src/lib/constants';
 import type { BuildArtifact } from '../content/build-artifact';
 import { isPublishableVaultPath } from './paths';
 import { compareStrings } from '../order';
@@ -31,6 +39,9 @@ export function selectDistributionArtifacts({ generatedArtifacts, scope, publicF
   const selectedPaths = new Set(selected.map((artifact) => artifact.path));
   const generated = generatedArtifacts.filter((artifact) => selectedPaths.has(artifact.path) || assets.has(artifact.path)
     || artifact.path === ROOT_JSON
+    || artifact.path === SITE_MANIFEST_JSON
+    || artifact.path.startsWith(`${RENDERED_DIR}/${RENDERED_WIDGETS_SUBDIR}/`)
+    || artifact.path.startsWith(`${RENDERED_DIR}/${RENDERED_HOOKS_SUBDIR}/`)
     || artifact.path.split('/').pop() === INDEX_JSON
     || artifact.path.split('/').includes(THUMBNAILS_DIR));
   return { generated, assets: [...assets].sort((left, right) => compareStrings({ left, right })) };

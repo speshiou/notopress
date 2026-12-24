@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import type { SiteManifest } from '../domain/site-config';
 import { createMemoryVaultStorage } from '../lib/storage';
 import type { VaultDirectoryIndex, VaultRootIndex } from '../lib/vault';
 import { createWorkerApp } from './index';
 
-function createFixtureApp(overrides?: { template?: 'publication' | 'minimal'; siteOrigin?: string }) {
+function createFixtureApp(overrides?: {
+  template?: 'publication' | 'minimal';
+  siteOrigin?: string;
+  siteManifest?: SiteManifest;
+}) {
   const rootIndex: VaultRootIndex = {
     version: 1,
     domain: 'example.com',
@@ -44,14 +49,14 @@ function createFixtureApp(overrides?: { template?: 'publication' | 'minimal'; si
         excerpt: 'Methodology and editorial stance.',
       },
     ],
-    directories: ['stocks', 'locales/en/stocks'],
+    directories: ['stocks', 'attachments', 'locales/en/stocks'],
     publicFiles: ['theme.css', 'robots-extra.txt'],
     routes: {
       about: 'about',
       'stocks/nvda': 'stocks/nvda',
       'en/stocks/nvda': 'locales/en/stocks/nvda',
     },
-    publicDirectories: ['stocks', 'en', 'en/stocks'],
+    publicDirectories: ['stocks', 'attachments', 'en', 'en/stocks'],
   };
 
   const stocksIndex: VaultDirectoryIndex = {
@@ -94,11 +99,14 @@ function createFixtureApp(overrides?: { template?: 'publication' | 'minimal'; si
 
   const storage = createMemoryVaultStorage({
     'macrofin/root.json': JSON.stringify(rootIndex),
+    ...(overrides?.siteManifest ? { 'macrofin/site.json': JSON.stringify(overrides.siteManifest) } : {}),
     'macrofin/content/stocks/index.json': JSON.stringify(stocksIndex),
     'macrofin/locales/en/stocks/index.json': JSON.stringify(enStocksIndex),
     'macrofin/_rendered/content/about.html': '<p>Pure SSR page.</p>',
     'macrofin/_rendered/content/stocks/nvda.html': '<h2 id="revenue">Revenue</h2><figure data-widget="tradingview"></figure><h2 id="margins">Margins</h2>',
     'macrofin/_rendered/locales/en/stocks/nvda.html': '<p>English content</p>',
+    'macrofin/_rendered/widgets/sparkline.abcdef1234.js': 'export function mount() {}',
+    'macrofin/_rendered/hooks/custom.1234567890.js': 'console.log("hook");',
     'macrofin/public/theme.css': '[data-theme="brand"] { --color-primary: #111; }',
     'macrofin/content/_thumbnails/nvda-640.webp': new Uint8Array([82, 73, 70, 70]),
     'macrofin/content/secret.md': '# Private source markdown',
@@ -169,7 +177,19 @@ describe('Cloudflare Worker Hono SSR runtime', () => {
     const sitemapText = await sitemap.text();
     expect(sitemap.status).toBe(200);
     expect(sitemapText).toContain('<loc>https://example.com/stocks/nvda</loc>');
+    expect(sitemapText).toContain('<loc>https://example.com/stocks</loc>');
+    expect(sitemapText).toContain('<loc>https://example.com/en</loc>');
+    expect(sitemapText).not.toContain('<loc>https://example.com/attachments</loc>');
     expect(sitemapText).toContain('xhtml:link rel="alternate" hreflang="en"');
+    const etag = sitemap.headers.get('ETag');
+    expect(etag).toBeTruthy();
+    expect(sitemap.headers.get('Last-Modified')).toBeTruthy();
+
+    const cachedSitemap = await app.fetch(
+      new Request('https://example.com/sitemap.xml', { headers: { 'If-None-Match': etag! } }),
+      env
+    );
+    expect(cachedSitemap.status).toBe(304);
 
     const zhFeed = await app.fetch(new Request('https://example.com/feed.xml'), env);
     const zhFeedText = await zhFeed.text();
@@ -217,5 +237,78 @@ describe('Cloudflare Worker Hono SSR runtime', () => {
     const notFound = await app.fetch(new Request('https://example.com/does-not-exist'), env);
     expect(notFound.status).toBe(404);
     expect(await notFound.text()).toContain('noindex, follow');
+  });
+
+  it('applies site.json declarative hooks, redirects, and immutable custom widget/hook asset serving', async () => {
+    const { app, env } = createFixtureApp({
+      siteManifest: {
+        version: 1,
+        redirects: [
+          { source: '/old-nvda', destination: '/stocks/nvda', status: 301 },
+        ],
+        hooks: [
+          {
+            id: 'ga4',
+            slot: 'head',
+            html: '<script async src="https://www.googletagmanager.com/gtag/js?id=G-TEST"></script>',
+            exclude: { routeType: ['not-found'] },
+            order: 10,
+          },
+          {
+            id: 'adsense',
+            slot: 'head',
+            html: '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-123"></script>',
+            match: { routeType: ['article'] },
+            exclude: { noindex: true },
+            order: 20,
+          },
+          {
+            id: 'stocks-banner',
+            slot: 'article-after',
+            html: '<div data-test="after-slot">Subscribe</div>',
+            match: { paths: ['/stocks/*'] },
+            order: 5,
+          },
+        ],
+      },
+    });
+
+    const redirectRes = await app.fetch(new Request('https://example.com/old-nvda?utm=1'), env);
+    expect(redirectRes.status).toBe(301);
+    expect(redirectRes.headers.get('Location')).toBe('/stocks/nvda?utm=1');
+
+    const articleRes = await app.fetch(new Request('https://example.com/stocks/nvda'), env);
+    const articleHtml = await articleRes.text();
+    expect(articleRes.status).toBe(200);
+    expect(articleHtml).toContain('gtag/js?id=G-TEST');
+    expect(articleHtml).toContain('adsbygoogle.js?client=ca-pub-123');
+    expect(articleHtml.indexOf('gtag/js?id=G-TEST')).toBeLessThan(articleHtml.indexOf('adsbygoogle.js?client=ca-pub-123'));
+    expect(articleHtml).toContain('data-test="after-slot"');
+
+    const collectionRes = await app.fetch(new Request('https://example.com/stocks'), env);
+    const collectionHtml = await collectionRes.text();
+    expect(collectionHtml).toContain('gtag/js?id=G-TEST');
+    expect(collectionHtml).not.toContain('adsbygoogle.js');
+    expect(collectionHtml).not.toContain('data-test="after-slot"');
+
+    const notFoundRes = await app.fetch(new Request('https://example.com/missing-page'), env);
+    const notFoundHtml = await notFoundRes.text();
+    expect(notFoundRes.status).toBe(404);
+    expect(notFoundHtml).not.toContain('gtag/js?id=G-TEST');
+    expect(notFoundHtml).not.toContain('adsbygoogle.js');
+
+    const customWidget = await app.fetch(new Request('https://example.com/media/_widgets/sparkline.abcdef1234.js'), env);
+    expect(customWidget.status).toBe(200);
+    expect(customWidget.headers.get('Cache-Control')).toContain('immutable');
+
+    const customHook = await app.fetch(new Request('https://example.com/media/_hooks/custom.1234567890.js'), env);
+    expect(customHook.status).toBe(200);
+    expect(customHook.headers.get('Cache-Control')).toContain('immutable');
+
+    const blockedSiteJson = await app.fetch(new Request('https://example.com/media/site.json'), env);
+    expect(blockedSiteJson.status).toBe(404);
+
+    const blockedRendered = await app.fetch(new Request('https://example.com/media/_rendered/content/about.html'), env);
+    expect(blockedRendered.status).toBe(404);
   });
 });

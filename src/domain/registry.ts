@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { SourceAssetFolderSchema } from './asset-path';
+import { SiteHookRuleSchema } from './hooks';
 import { RewriteRulesSchema } from './rewrites';
 import { LinkRulesSchema } from './link-rules';
 import { SiteLocalesSchema } from './locales';
+import { SiteRedirectRulesSchema } from './redirects';
 import { SiteCloudflareConfigSchema, SitePresentationSchema } from './site-config';
 
 export const ThumbnailSizesSchema = z.array(z.number().int().positive()).min(1).optional();
@@ -38,8 +40,10 @@ export const SiteSchema = z.object({
   publishers: z.array(PlatformDefinitionSchema).optional(),
   imageHost: z.string().url().optional(),
   rewrites: RewriteRulesSchema.optional(),
+  redirects: SiteRedirectRulesSchema.optional(),
   linkRules: LinkRulesSchema.optional(),
   locales: SiteLocalesSchema.optional(),
+  hooks: z.array(SiteHookRuleSchema).optional(),
 }).superRefine((site, ctx) => {
   if (!site.locales || !site.noteIncludePaths?.length) {
     return;

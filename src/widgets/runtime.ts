@@ -1,6 +1,10 @@
 import type { ColorMode, WidgetInstance, WidgetModule } from './types';
 
-const ALLOWED_WIDGETS = new Set(['tradingview', 'video-preview']);
+const BUILTIN_WIDGETS = new Set(['tradingview', 'video-preview']);
+const CUSTOM_WIDGET_SRC_PATTERN = /^\/media\/_widgets\/[a-z0-9][a-z0-9._-]*\.js$/;
+const CUSTOM_WIDGET_CSS_PATTERN = /^\/media\/_widgets\/[a-z0-9][a-z0-9._-]*\.css$/;
+
+const loadedStylesheets = new Set<string>();
 
 function detectColorMode(): ColorMode {
   const html = document.documentElement;
@@ -24,19 +28,47 @@ function parseProps(raw: string | undefined): Record<string, unknown> {
   }
 }
 
+function resolveWidgetModuleUrl(figure: HTMLElement): string | null {
+  const customSrc = figure.dataset.widgetSrc;
+  if (customSrc) {
+    return CUSTOM_WIDGET_SRC_PATTERN.test(customSrc) ? customSrc : null;
+  }
+  const widgetName = figure.dataset.widget;
+  if (widgetName && BUILTIN_WIDGETS.has(widgetName)) {
+    return `/assets/widgets/${widgetName}.js`;
+  }
+  return null;
+}
+
+function ensureWidgetStylesheet(cssUrl: string | undefined): void {
+  if (!cssUrl || !CUSTOM_WIDGET_CSS_PATTERN.test(cssUrl) || loadedStylesheets.has(cssUrl)) {
+    return;
+  }
+  loadedStylesheets.add(cssUrl);
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = cssUrl;
+  document.head.appendChild(link);
+}
+
 const mountedInstances: WidgetInstance[] = [];
 
 async function hydrateWidget(figure: HTMLElement): Promise<void> {
   if (figure.dataset.widgetHydrated === 'true') return;
   const widgetName = figure.dataset.widget;
-  if (!widgetName || !ALLOWED_WIDGETS.has(widgetName)) return;
+  const moduleUrl = resolveWidgetModuleUrl(figure);
+  if (!widgetName || !moduleUrl) return;
 
   const root = figure.querySelector<HTMLElement>('[data-widget-root]');
   if (!root) return;
 
   figure.dataset.widgetHydrated = 'true';
   try {
-    const mod = (await import(/* @vite-ignore */ `/assets/widgets/${widgetName}.js`)) as WidgetModule;
+    ensureWidgetStylesheet(figure.dataset.widgetCss);
+    const mod = (await import(/* @vite-ignore */ moduleUrl)) as WidgetModule;
+    if (typeof mod.mount !== 'function') {
+      throw new Error(`Widget "${widgetName}" does not export a mount() function.`);
+    }
     const props = parseProps(figure.dataset.props);
     const instance = await mod.mount({ root, props, colorMode: detectColorMode() });
     if (instance) {

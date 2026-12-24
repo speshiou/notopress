@@ -419,9 +419,45 @@ vault before removing a stale `.notopress-wordpress-import.lock` file. Imports d
 not mutate WordPress posts or media. Existing asset consolidation is a separate
 migration and is not performed automatically.
 
+## Vault configuration, hooks, redirects, and custom widgets
+
+Portable site settings can live in `notopress.site.json` at the root of the vault (committed in Git) so `registry.json` holds only local paths and credentials. Values in `notopress.site.json` override matching presentation, routing, locale, and rule fields from `registry.json`:
+
+```json
+{
+  "domain": "example.com",
+  "template": "publication",
+  "brand": { "name": "Example Publication" },
+  "redirects": [
+    { "source": "/legacy/:slug", "destination": "/guides/:slug", "status": 301 }
+  ],
+  "hooks": [
+    {
+      "id": "ga4",
+      "slot": "head",
+      "file": "_hooks/ga4.html",
+      "exclude": { "routeType": ["not-found"] },
+      "order": 10
+    },
+    {
+      "id": "adsense",
+      "slot": "head",
+      "file": "_hooks/adsense.html",
+      "match": { "routeType": ["article"] },
+      "exclude": { "noindex": true, "tags": ["no-ads"] },
+      "order": 20
+    }
+  ]
+}
+```
+
+- **Declarative hooks (`_hooks/`):** Supported slots are `head`, `body-start`, `body-end`, `article-before`, `article-after`, `article-sidebar`, `collection-top`, and `footer`. Rules accept `file` (`.html` injected inline, or `.js` hashed to `_rendered/hooks/` and loaded as `<script type="module" defer>`) or inline `html`, plus `match` / `exclude` filters (`routeType`, `paths`, `tags`, `categories`, `locales`, `noindex`) and `order`.
+- **Custom widgets (`_widgets/<name>/`):** Drop a folder under `_widgets/` with `render.html` (static SSR with HTML-escaped `{{prop}}` interpolation, zero client JS), `client.js` (ESM exporting `mount({ root, props, colorMode })`), optional `style.css`, and optional `widget.json` prop schema to unlock ` ```widget:<name> ` blocks in Markdown without redeploying the Worker.
+- **Sitemap & `lastmod`:** `/sitemap.xml` includes published pages and non-empty collection hubs with `ETag` / `Last-Modified` (`304` support). `updatedAt` resolves from frontmatter `updated`/`lastmod` → Git commit timestamp (for files modified after initial import) → frontmatter `date` → filesystem `mtime`.
+
 ## Generated artifacts
 
-NotoPress writes cache and index artifacts into the vault, including `root.json`, directory-level `index.json` files, `_rendered/`, `_thumbnails/`, and sitemap files. Do not edit them manually. They are regenerated from Markdown, configuration, and source assets.
+NotoPress writes cache and index artifacts into the vault, including `root.json`, `site.json`, directory-level `index.json` files, `_rendered/`, `_thumbnails/`, and sitemap files. Do not edit them manually. They are regenerated from Markdown, configuration, and source assets.
 
 On `publish`, `sync`, `deploy`, `import`, `publisher:init` and `sources:init`,
 NotoPress refreshes its marked block in the vault's `AGENTS.md` from the

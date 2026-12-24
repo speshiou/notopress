@@ -1,5 +1,8 @@
+import type { CompiledSiteHook } from '../domain/hooks';
 import type { SiteLocales } from '../domain/locales';
-import type { SiteBrand, SiteNavItem, SiteTemplate, SiteTheme } from '../domain/site-config';
+import type { SiteRedirectRule } from '../domain/redirects';
+import type { SiteBrand, SiteManifest, SiteNavItem, SiteTemplate, SiteTheme } from '../domain/site-config';
+import type { HookRenderContext } from '../lib/hooks';
 import type { PageMetadata, VaultRootIndex } from '../lib/vault';
 
 export type ResolvedSiteConfig = {
@@ -11,6 +14,8 @@ export type ResolvedSiteConfig = {
   brand: SiteBrand;
   nav: readonly SiteNavItem[];
   locales?: SiteLocales;
+  hooks: readonly CompiledSiteHook[];
+  redirects: readonly SiteRedirectRule[];
 };
 
 export type HreflangAlternate = {
@@ -38,6 +43,7 @@ export type TemplateArticleProps = {
   renderedHtml: string;
   matchedSlug: string;
   locale: string;
+  hookContext: HookRenderContext;
   translations?: Readonly<Record<string, string>>;
 };
 
@@ -48,6 +54,7 @@ export type TemplateCollectionProps = {
   requestedSlug: string;
   pages: readonly PageMetadata[];
   locale: string;
+  hookContext: HookRenderContext;
 };
 
 export type TemplateNotFoundProps = {
@@ -55,6 +62,7 @@ export type TemplateNotFoundProps = {
   seo: SeoHeadData;
   pathname: string;
   locale: string;
+  hookContext: HookRenderContext;
 };
 
 const DEFAULT_THEME: SiteTheme = {
@@ -64,27 +72,34 @@ const DEFAULT_THEME: SiteTheme = {
 
 export function resolveSiteConfig({
   rootIndex,
+  siteManifest,
   origin,
   vaultRoot,
 }: {
   rootIndex: VaultRootIndex | null;
+  siteManifest?: SiteManifest | null;
   origin: string;
   vaultRoot: string;
 }): ResolvedSiteConfig {
   const normalizedOrigin = origin.replace(/\/+$/, '');
-  const brandName = rootIndex?.brand?.name || rootIndex?.domain || vaultRoot || 'NotoPress';
+  const brandSource = siteManifest?.brand ?? rootIndex?.brand;
+  const domainSource = siteManifest?.domain ?? rootIndex?.domain;
+  const brandName = brandSource?.name || domainSource || vaultRoot || 'NotoPress';
+  const locales = siteManifest?.locales ?? rootIndex?.locales;
   return {
     vaultRoot,
     origin: normalizedOrigin,
-    defaultLocale: rootIndex?.locales?.default || 'en',
-    template: rootIndex?.template || 'publication',
-    theme: rootIndex?.theme || DEFAULT_THEME,
+    defaultLocale: locales?.default || 'en',
+    template: siteManifest?.template ?? rootIndex?.template ?? 'publication',
+    theme: siteManifest?.theme ?? rootIndex?.theme ?? DEFAULT_THEME,
     brand: {
       name: brandName,
-      ...(rootIndex?.brand?.tagline ? { tagline: rootIndex.brand.tagline } : {}),
-      ...(rootIndex?.brand?.footerNote ? { footerNote: rootIndex.brand.footerNote } : {}),
+      ...(brandSource?.tagline ? { tagline: brandSource.tagline } : {}),
+      ...(brandSource?.footerNote ? { footerNote: brandSource.footerNote } : {}),
     },
-    nav: rootIndex?.nav || [],
-    ...(rootIndex?.locales ? { locales: rootIndex.locales } : {}),
+    nav: siteManifest?.nav ?? rootIndex?.nav ?? [],
+    ...(locales ? { locales } : {}),
+    hooks: siteManifest?.hooks ?? [],
+    redirects: siteManifest?.redirects ?? [],
   };
 }

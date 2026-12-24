@@ -12,6 +12,7 @@ describe('widget:* block parsing and Markdown integration', () => {
       name: 'tradingview',
       props: { symbol: 'NASDAQ:NVDA', range: '12M' },
       caption: 'NVIDIA (NVDA) <Price>',
+      requiresRuntime: true,
     });
 
     const html = renderWidgetPlaceholderHtml(tv);
@@ -78,5 +79,50 @@ describe('widget:* block parsing and Markdown integration', () => {
     });
     expect(html).toContain('<h2>Heading</h2>');
     expect(html).not.toContain('id="heading"');
+  });
+
+  it('supports static SSR and interactive custom vault widgets via customWidgets registry', async () => {
+    const customWidgets = new Map([
+      [
+        'metric-card',
+        {
+          name: 'metric-card',
+          templateHtml: '<div class="metric"><span>{{label}}</span><b>{{value}}</b></div>',
+          propsSchema: {
+            label: { type: 'string' as const, required: true },
+            value: { type: 'string' as const, required: true },
+          },
+          strictProps: true,
+        },
+      ],
+      [
+        'sparkline',
+        {
+          name: 'sparkline',
+          moduleUrl: '/media/_widgets/sparkline.abcdef1234.js',
+          styleUrl: '/media/_widgets/sparkline.1234567890.css',
+          placeholder: 'Loading sparkline…',
+        },
+      ],
+    ]);
+
+    const staticResult = await renderMarkdownDocument({
+      markdown: '```widget:metric-card\nlabel: Gross Margin\nvalue: "<87.0%>"\n```',
+      thumbnailSizes: [],
+      customWidgets,
+    });
+    expect(staticResult.widgets).toEqual([]);
+    expect(staticResult.html).toContain('data-widget-static="metric-card"');
+    expect(staticResult.html).toContain('&lt;87.0%&gt;');
+
+    const interactiveResult = await renderMarkdownDocument({
+      markdown: '```widget:sparkline\nticker: MU\n```',
+      thumbnailSizes: [],
+      customWidgets,
+    });
+    expect(interactiveResult.widgets).toEqual(['sparkline']);
+    expect(interactiveResult.html).toContain('data-widget="sparkline"');
+    expect(interactiveResult.html).toContain('data-widget-src="/media/_widgets/sparkline.abcdef1234.js"');
+    expect(interactiveResult.html).toContain('data-widget-css="/media/_widgets/sparkline.1234567890.css"');
   });
 });

@@ -1,26 +1,26 @@
 import { Hono, type Context } from 'hono';
 import { html } from 'hono/html';
-import { INDEX_SLUG, THUMBNAILS_DIR } from '../lib/constants';
+import { HOOKS_DIR, INDEX_SLUG, THUMBNAILS_DIR, WIDGETS_DIR } from '../lib/constants';
 import { getContentType } from '../lib/content-types';
+import type { HookRenderContext } from '../lib/hooks';
+import { resolveSiteRedirect } from '../lib/redirects';
 import { createR2VaultStorage, type VaultStorage } from '../lib/storage';
 import {
   fetchRootIndex,
+  fetchSiteManifest,
   resolveVaultAsset,
   resolveVaultRequest,
   type VaultConfig,
 } from '../lib/vault';
-import {
-  MinimalArticlePage,
-  MinimalCollectionPage,
-  MinimalNotFoundPage,
-} from '../templates/minimal';
-import {
-  PublicationArticlePage,
-  PublicationCollectionPage,
-  PublicationNotFoundPage,
-} from '../templates/publication';
+import { resolveTemplate } from '../templates/registry';
 import { resolveSiteConfig } from '../templates/types';
-import { renderRobotsTxt, renderRssFeedXml, renderSitemapXml } from './feeds';
+import {
+  computeSitemapEtag,
+  extractLatestSitemapDate,
+  renderRobotsTxt,
+  renderRssFeedXml,
+  renderSitemapXml,
+} from './feeds';
 import { buildArticleSeo, buildCollectionSeo, buildNotFoundSeo } from './seo';
 
 export type WorkerAppDeps = {
@@ -71,7 +71,8 @@ function parseSlugSegments(pathname: string): string[] {
 }
 
 function getAssetCacheControl(filePath: string): string {
-  if (filePath.split('/').includes(THUMBNAILS_DIR)) {
+  const segments = filePath.split('/');
+  if (segments.includes(THUMBNAILS_DIR) || segments[0] === WIDGETS_DIR || segments[0] === HOOKS_DIR) {
     return 'public, max-age=31536000, immutable';
   }
   return 'public, max-age=3600, stale-while-revalidate=86400';
@@ -177,8 +178,11 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
   // 2. Dynamic SEO & syndication routes
   app.get('/robots.txt', async (c) => {
     const config = buildVaultConfig(c);
-    const rootIndex = await fetchRootIndex(config);
-    const origin = resolveOrigin(c, rootIndex?.domain);
+    const [rootIndex, siteManifest] = await Promise.all([
+      fetchRootIndex(config),
+      fetchSiteManifest(config),
+    ]);
+    const origin = resolveOrigin(c, siteManifest?.domain ?? rootIndex?.domain);
     return c.text(renderRobotsTxt({ origin }), 200, {
       'Cache-Control': 'public, max-age=3600',
     });
@@ -186,25 +190,40 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
 
   app.get('/sitemap.xml', async (c) => {
     const config = buildVaultConfig(c);
-    const rootIndex = await fetchRootIndex(config);
+    const [rootIndex, siteManifest] = await Promise.all([
+      fetchRootIndex(config),
+      fetchSiteManifest(config),
+    ]);
     if (!rootIndex) return c.text('Not Found', 404);
-    const origin = resolveOrigin(c, rootIndex.domain);
+    const origin = resolveOrigin(c, siteManifest?.domain ?? rootIndex.domain);
     const xml = await renderSitemapXml({ config, rootIndex, origin });
+    const etag = computeSitemapEtag(xml);
+    const lastModified = extractLatestSitemapDate(xml);
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=300, s-maxage=600',
+      ETag: etag,
+      ...(lastModified ? { 'Last-Modified': lastModified.toUTCString() } : {}),
+    };
+    const ifNoneMatch = c.req.header('If-None-Match');
+    if (ifNoneMatch && ifNoneMatch === etag) {
+      return new Response(null, { status: 304, headers });
+    }
     return new Response(xml, {
       status: 200,
-      headers: {
-        'Content-Type': 'application/xml; charset=utf-8',
-        'Cache-Control': 'public, max-age=300, s-maxage=600',
-      },
+      headers,
     });
   });
 
   app.get('/feed.xml', async (c) => {
     const config = buildVaultConfig(c);
-    const rootIndex = await fetchRootIndex(config);
+    const [rootIndex, siteManifest] = await Promise.all([
+      fetchRootIndex(config),
+      fetchSiteManifest(config),
+    ]);
     if (!rootIndex) return c.text('Not Found', 404);
-    const origin = resolveOrigin(c, rootIndex.domain);
-    const site = resolveSiteConfig({ rootIndex, origin, vaultRoot: config.vaultRoot });
+    const origin = resolveOrigin(c, siteManifest?.domain ?? rootIndex.domain);
+    const site = resolveSiteConfig({ rootIndex, siteManifest, origin, vaultRoot: config.vaultRoot });
     const feed = await renderRssFeedXml({ config, rootIndex, site });
     if (!feed) return c.text('Not Found', 404);
     return new Response(feed.xml, {
@@ -219,10 +238,13 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
   app.get('/:localePrefix/feed.xml', async (c) => {
     const localePrefix = c.req.param('localePrefix');
     const config = buildVaultConfig(c);
-    const rootIndex = await fetchRootIndex(config);
+    const [rootIndex, siteManifest] = await Promise.all([
+      fetchRootIndex(config),
+      fetchSiteManifest(config),
+    ]);
     if (!rootIndex) return c.text('Not Found', 404);
-    const origin = resolveOrigin(c, rootIndex.domain);
-    const site = resolveSiteConfig({ rootIndex, origin, vaultRoot: config.vaultRoot });
+    const origin = resolveOrigin(c, siteManifest?.domain ?? rootIndex.domain);
+    const site = resolveSiteConfig({ rootIndex, siteManifest, origin, vaultRoot: config.vaultRoot });
     const feed = await renderRssFeedXml({ config, rootIndex, site, localePrefix });
     if (!feed) return c.text('Not Found', 404);
     return new Response(feed.xml, {
@@ -271,6 +293,16 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
     }
 
     const config = buildVaultConfig(c);
+    const siteManifest = await fetchSiteManifest(config);
+    const configuredRedirect = resolveSiteRedirect({
+      redirects: siteManifest?.redirects,
+      pathname: requestUrl.pathname,
+      search: requestUrl.search,
+    });
+    if (configuredRedirect) {
+      return c.redirect(configuredRedirect.location, configuredRedirect.status);
+    }
+
     const segments = parseSlugSegments(requestUrl.pathname);
     const result = await resolveVaultRequest(config, segments);
 
@@ -289,20 +321,38 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
 
     if (!result || result.type === 'asset') {
       const rootIndex = await fetchRootIndex(config);
-      const origin = resolveOrigin(c, rootIndex?.domain);
-      const site = resolveSiteConfig({ rootIndex, origin, vaultRoot: config.vaultRoot });
+      const origin = resolveOrigin(c, siteManifest?.domain ?? rootIndex?.domain);
+      const site = resolveSiteConfig({ rootIndex, siteManifest, origin, vaultRoot: config.vaultRoot });
       const seo = buildNotFoundSeo({ site, pathname: requestUrl.pathname, locale: site.defaultLocale });
-      const NotFoundComponent = site.template === 'minimal' ? MinimalNotFoundPage : PublicationNotFoundPage;
+      const hookContext: HookRenderContext = {
+        routeType: 'not-found',
+        pathname: requestUrl.pathname,
+        locale: site.defaultLocale,
+        noindex: true,
+      };
+      const { NotFound: NotFoundComponent } = resolveTemplate(site.template);
       const body = html`<!DOCTYPE html>${(
-        <NotFoundComponent site={site} seo={seo} pathname={requestUrl.pathname} locale={site.defaultLocale} />
+        <NotFoundComponent
+          site={site}
+          seo={seo}
+          pathname={requestUrl.pathname}
+          locale={site.defaultLocale}
+          hookContext={hookContext}
+        />
       )}`;
       return c.html(body, 404, {
         'Cache-Control': 'public, max-age=60',
       });
     }
 
-    const origin = resolveOrigin(c, result.rootIndex.domain);
-    const site = resolveSiteConfig({ rootIndex: result.rootIndex, origin, vaultRoot: config.vaultRoot });
+    const origin = resolveOrigin(c, siteManifest?.domain ?? result.rootIndex.domain);
+    const site = resolveSiteConfig({
+      rootIndex: result.rootIndex,
+      siteManifest,
+      origin,
+      vaultRoot: config.vaultRoot,
+    });
+    const template = resolveTemplate(site.template);
 
     let renderedResponse: Response;
     if (result.type === 'html') {
@@ -315,7 +365,16 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
         translations: result.translations,
         defaultLocale: result.defaultLocale,
       });
-      const ArticleComponent = site.template === 'minimal' ? MinimalArticlePage : PublicationArticlePage;
+      const hookContext: HookRenderContext = {
+        routeType: 'article',
+        pathname: requestUrl.pathname,
+        slug: result.metadata.publicSlug ?? result.matchedSlug,
+        locale,
+        tags: result.metadata.tags,
+        categories: result.metadata.categories,
+        noindex: seo.noindex,
+      };
+      const ArticleComponent = template.Article;
       const body = html`<!DOCTYPE html>${(
         <ArticleComponent
           site={site}
@@ -324,6 +383,7 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
           renderedHtml={result.renderedHtml}
           matchedSlug={result.matchedSlug}
           locale={locale}
+          hookContext={hookContext}
           translations={result.translations}
         />
       )}`;
@@ -345,7 +405,14 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
         title,
         locale,
       });
-      const CollectionComponent = site.template === 'minimal' ? MinimalCollectionPage : PublicationCollectionPage;
+      const hookContext: HookRenderContext = {
+        routeType: 'collection',
+        pathname: requestUrl.pathname,
+        slug: result.requestedSlug,
+        locale,
+        noindex: seo.noindex,
+      };
+      const CollectionComponent = template.Collection;
       const body = html`<!DOCTYPE html>${(
         <CollectionComponent
           site={site}
@@ -354,6 +421,7 @@ export function createWorkerApp(deps: WorkerAppDeps = DEFAULT_DEPS) {
           requestedSlug={result.requestedSlug}
           pages={result.pages}
           locale={locale}
+          hookContext={hookContext}
         />
       )}`;
       renderedResponse = await c.html(body, 200, {

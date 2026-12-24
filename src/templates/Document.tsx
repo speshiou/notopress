@@ -1,10 +1,13 @@
 import type { FC, PropsWithChildren } from 'hono/jsx';
+import type { HookRenderContext } from '../lib/hooks';
+import { Slot } from './Slot';
 import type { ResolvedSiteConfig, SeoHeadData } from './types';
 
 export type DocumentProps = PropsWithChildren<{
   site: ResolvedSiteConfig;
   seo: SeoHeadData;
   locale: string;
+  hookContext: HookRenderContext;
   widgets?: readonly string[];
 }>;
 
@@ -18,6 +21,7 @@ export const Document: FC<DocumentProps> = ({
   site,
   seo,
   locale,
+  hookContext,
   widgets = [],
   children,
 }) => {
@@ -73,9 +77,12 @@ export const Document: FC<DocumentProps> = ({
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(seo.jsonLd) }}
         />
         {hasWidgets && <script type="module" src="/assets/widgets/runtime.js" defer />}
+        <Slot hooks={site.hooks} name="head" context={hookContext} />
       </head>
       <body class="min-h-screen bg-base-100 text-base-content antialiased">
+        <Slot hooks={site.hooks} name="body-start" context={hookContext} />
         {children}
+        <Slot hooks={site.hooks} name="body-end" context={hookContext} />
       </body>
     </html>
   );

@@ -21,6 +21,7 @@ import { createPublicationImagePreparation } from '../core/content/publication-i
 import { prepareNativeSite } from '../infrastructure/native/storage';
 import { configureLocalEnvironment, deployApplication } from '../infrastructure/cloudflare/deployment';
 import { buildSite } from './build-site';
+import { loadResolvedSiteConfig } from '../core/content/site-config';
 import { publicationStageTimer } from '../infrastructure/stage-timing';
 import type { StageTimer } from '../core/stage-timing';
 import { prepareSourceRepository } from '../infrastructure/native/source-repository';
@@ -197,7 +198,7 @@ async function runPublication({ command, site, registry, stageTimer, instruction
     console.log(command.kind === 'publish'
       ? '\n✅ Distribution upload and publisher apply completed successfully!'
       : '\n✅ Sync and registry upload successfully completed!');
-    if (command.kind === 'deploy') await deployApplication({ site });
+    if (command.kind === 'deploy') await deployApplication({ site: build.resolvedSite });
   } finally {
     await storage.close();
   }
@@ -212,8 +213,12 @@ export async function runCommand({ command, registry, stageTimer = publicationSt
   const site = await selectSite({ registry, command });
   if (command.kind === 'configure') {
     // Runtime configuration can select a site whose vault is on another machine.
-    if (await exists(site.vaultPath)) await (await prepareVaultInstructions({ vaultPath: site.vaultPath })).apply({ dryRun: command.dryRun });
-    if (!command.dryRun) await configureLocalEnvironment({ site });
+    let resolvedSite = site;
+    if (await exists(site.vaultPath)) {
+      resolvedSite = (await loadResolvedSiteConfig({ site })).site;
+      await (await prepareVaultInstructions({ vaultPath: site.vaultPath })).apply({ dryRun: command.dryRun });
+    }
+    if (!command.dryRun) await configureLocalEnvironment({ site: resolvedSite });
     return;
   }
   const instructions = await prepareVaultInstructions({ vaultPath: site.vaultPath });

@@ -1,6 +1,10 @@
 export type PublicationStage =
   | 'publication.total'
   | 'build.total'
+  | 'build.site-config'
+  | 'build.git-lastmod'
+  | 'build.widgets'
+  | 'build.hooks'
   | 'build.indices'
   | 'build.content-scan'
   | 'build.thumbnails.content'

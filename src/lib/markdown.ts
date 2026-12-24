@@ -7,7 +7,7 @@ import { applyLinkRules } from './link-rules';
 import { getAssetUrl, getResponsiveImageAttributes, normalizeThumbnailSizes, type AssetUrlConfig } from "./responsive-images";
 import { isExternalOrInlineAsset, resolveMarkdownImagePaths, type ResolveImageAlias } from "./local-images";
 import { createNoteReferenceResolver, parseWikilinkContent, type NoteReference } from "./note-links";
-import { parseWidgetBlock, renderWidgetPlaceholderHtml } from "./widgets";
+import { parseWidgetBlock, renderWidgetPlaceholderHtml, type CustomWidgetRegistry } from "./widgets";
 import type { PageHeading } from "./vault";
 
 export type MarkdownNode = {
@@ -135,9 +135,11 @@ function slugifyHeading(text: string): string {
 function applyWidgetBlocks({
   tree,
   collectedWidgets,
+  customWidgets,
 }: {
   tree: MarkdownNode;
   collectedWidgets: Set<string>;
+  customWidgets?: CustomWidgetRegistry;
 }) {
   function visit(node: MarkdownNode) {
     if (!node.children) return;
@@ -145,8 +147,10 @@ function applyWidgetBlocks({
       const child = node.children[index];
       if (child.type === 'code' && typeof child.lang === 'string' && child.lang.toLowerCase().startsWith('widget:')) {
         const widgetName = child.lang.slice('widget:'.length);
-        const parsed = parseWidgetBlock({ name: widgetName, body: child.value ?? '' });
-        collectedWidgets.add(parsed.name);
+        const parsed = parseWidgetBlock({ name: widgetName, body: child.value ?? '', customWidgets });
+        if (parsed.requiresRuntime) {
+          collectedWidgets.add(parsed.name);
+        }
         node.children[index] = {
           type: 'html',
           value: renderWidgetPlaceholderHtml(parsed),
@@ -213,6 +217,7 @@ export type RenderMarkdownOptions = {
   assetUrlConfig?: AssetUrlConfig;
   enableWidgets?: boolean;
   enableHeadings?: boolean;
+  customWidgets?: CustomWidgetRegistry;
 };
 
 export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
@@ -401,6 +406,7 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
     enableHeadings = false,
     collectedWidgets,
     collectedHeadings,
+    customWidgets,
   }: {
     thumbnailSizes: readonly number[];
     responsiveImageWidths?: Readonly<Record<string, readonly number[]>>;
@@ -410,11 +416,12 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
     enableHeadings?: boolean;
     collectedWidgets?: Set<string>;
     collectedHeadings?: PageHeading[];
+    customWidgets?: CustomWidgetRegistry;
   }): Plugin<[], MarkdownNode> {
     return function transformResponsiveImages() {
       return function transformer(tree: MarkdownNode) {
         if (enableWidgets && collectedWidgets) {
-          applyWidgetBlocks({ tree, collectedWidgets });
+          applyWidgetBlocks({ tree, collectedWidgets, customWidgets });
         }
         if (enableHeadings && collectedHeadings) {
           applyHeadingIds({ tree, collectedHeadings });
@@ -448,6 +455,7 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
       linkRules,
       enableWidgets = true,
       enableHeadings = true,
+      customWidgets,
     } = options;
     const collectedWidgets = new Set<string>();
     const collectedHeadings: PageHeading[] = [];
@@ -470,6 +478,7 @@ export function createMarkdownRenderer(deps: MarkdownRendererDeps) {
         enableHeadings,
         collectedWidgets,
         collectedHeadings,
+        customWidgets,
       }),
     });
     return {

@@ -132,6 +132,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
     sourceRoot = DEFAULT_CONTENT_ROOT,
     localeCode,
     localesConfigured = false,
+    gitLastModifiedByRelPath,
   }: {
     dir: string;
     baseDir: string;
@@ -140,6 +141,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
     sourceRoot?: string;
     localeCode?: string;
     localesConfigured?: boolean;
+    gitLastModifiedByRelPath?: ReadonlyMap<string, Date>;
   }): Promise<{ index: VaultDirectoryIndex; allDirs: string[] }> {
     const entries = [...await deps.readdir(dir, { withFileTypes: true })].sort((left, right) => compareStrings({ left: left.name, right: right.name }));
     const pages: PageMetadata[] = [];
@@ -161,6 +163,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
             sourceRoot,
             localeCode,
             localesConfigured,
+            gitLastModifiedByRelPath,
           });
           const childRelDir = deps.relativePath(baseDir, fullPath).replace(/\\/g, '/');
           const childIndexKey = composeLocaleIndexKey({ sourceRoot, relativeDirectory: childRelDir });
@@ -211,10 +214,15 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
           filePath: relPath,
           logger: deps.logger,
         });
+        const vaultRelFilePath = `${sourceRoot}/${relPath}`.replace(/\\/g, '/');
+        const gitLastModified = gitLastModifiedByRelPath?.get(vaultRelFilePath);
+        const parsedDate = new Date(date);
+        const updatedFallback = gitLastModified
+          ?? (data.date && !Number.isNaN(parsedDate.getTime()) ? parsedDate : fileStats.mtime);
         const manualUpdate = data.updated || data.lastmod;
         const updatedAt = parseSafeDate({
           dateInput: manualUpdate,
-          fallback: fileStats.mtime,
+          fallback: updatedFallback,
           label: 'updated',
           filePath: relPath,
           logger: deps.logger,
@@ -260,6 +268,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
       rewrites,
       locales,
       sitePresentation,
+      gitLastModifiedByRelPath,
       dryRun = false,
       verbose = false,
       stageTimer = passthroughStageTimer,
@@ -272,6 +281,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
       rewrites?: readonly RewriteRule[];
       locales?: SiteLocales;
       sitePresentation?: SitePresentation;
+      gitLastModifiedByRelPath?: ReadonlyMap<string, Date>;
       dryRun?: boolean;
       verbose?: boolean;
       prepareThumbnails?: boolean;
@@ -305,6 +315,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
             sourceRoot: DEFAULT_CONTENT_ROOT,
             localeCode: defaultLocale?.code,
             localesConfigured,
+            gitLastModifiedByRelPath,
           });
           const combinedDirs = [...defaultScan.allDirs];
 
@@ -322,6 +333,7 @@ export function createIndexGenerator(deps: IndexGeneratorDeps) {
               sourceRoot: entry.path,
               localeCode: entry.code,
               localesConfigured: true,
+              gitLastModifiedByRelPath,
             });
             combinedDirs.push(entry.path, ...localeScan.allDirs);
           }

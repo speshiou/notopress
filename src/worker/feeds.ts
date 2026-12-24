@@ -78,6 +78,34 @@ export function renderRobotsTxt({ origin }: { origin: string }): string {
   ].join('\n');
 }
 
+export function computeSitemapEtag(xml: string): string {
+  // Deterministic 64-bit FNV-1a hex digest (runtime-agnostic, zero Node crypto import)
+  let high = 0x811c9dc5;
+  let low = 0xcbf29ce4;
+  for (let index = 0; index < xml.length; index += 1) {
+    const code = xml.charCodeAt(index);
+    high ^= code;
+    high = Math.imul(high, 0x01000193);
+    low ^= (code + index) & 0xff;
+    low = Math.imul(low, 0x01000193);
+  }
+  const hex = `${(high >>> 0).toString(16).padStart(8, '0')}${(low >>> 0).toString(16).padStart(8, '0')}`;
+  return `W/"sm-${hex}-${xml.length}"`;
+}
+
+export function extractLatestSitemapDate(xml: string): Date | null {
+  let latestMs = -1;
+  const regex = /<lastmod>([^<]+)<\/lastmod>/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(xml)) !== null) {
+    const ms = Date.parse(match[1]);
+    if (!Number.isNaN(ms) && ms > latestMs) {
+      latestMs = ms;
+    }
+  }
+  return latestMs >= 0 ? new Date(latestMs) : null;
+}
+
 export async function renderSitemapXml({
   config,
   rootIndex,
@@ -91,12 +119,65 @@ export async function renderSitemapXml({
   const defaultLocale = rootIndex.locales?.default;
   const hasTranslations = Boolean(rootIndex.translations && Object.keys(rootIndex.translations).length > 0);
 
-  const sorted = [...pages].sort((left, right) => left.publicSlug.localeCompare(right.publicSlug));
-  const urlEntries = sorted.map(({ publicSlug, metadata }) => {
+  const pagePublicSlugs = new Set(pages.map(({ publicSlug }) => publicSlug));
+  const collectionLastModBySlug = new Map<string, string>();
+  const candidateCollectionDirs = new Set<string>(
+    (rootIndex.publicDirectories && rootIndex.publicDirectories.length > 0
+      ? rootIndex.publicDirectories
+      : rootIndex.directories
+    ).filter(Boolean)
+  );
+  for (const entry of listLocaleEntries({ locales: rootIndex.locales })) {
+    if (!entry.isDefault && entry.urlPrefix) {
+      candidateCollectionDirs.add(entry.urlPrefix);
+    }
+  }
+
+  for (const dirSlug of candidateCollectionDirs) {
+    if (pagePublicSlugs.has(dirSlug)) continue;
+    const prefix = `${dirSlug}/`;
+    let latestIso: string | undefined;
+    let latestMs = -1;
+    let hasPublishedChildren = false;
+    for (const { publicSlug, metadata } of pages) {
+      if (!publicSlug.startsWith(prefix)) continue;
+      hasPublishedChildren = true;
+      const candidate = metadata.updatedAt || metadata.date;
+      if (!candidate) continue;
+      const ms = Date.parse(candidate);
+      if (!Number.isNaN(ms) && ms > latestMs) {
+        latestMs = ms;
+        latestIso = candidate;
+      }
+    }
+    if (hasPublishedChildren) {
+      collectionLastModBySlug.set(dirSlug, latestIso || '');
+    }
+  }
+
+  type SitemapEntry = {
+    publicSlug: string;
+    lastmod?: string;
+    translationKey?: string;
+  };
+
+  const allEntries: SitemapEntry[] = [
+    ...pages.map(({ publicSlug, metadata }) => ({
+      publicSlug,
+      lastmod: metadata.updatedAt || metadata.date,
+      translationKey: metadata.translationKey,
+    })),
+    ...[...collectionLastModBySlug.entries()].map(([publicSlug, lastmod]) => ({
+      publicSlug,
+      ...(lastmod ? { lastmod } : {}),
+    })),
+  ];
+
+  const sorted = allEntries.sort((left, right) => left.publicSlug.localeCompare(right.publicSlug));
+  const urlEntries = sorted.map(({ publicSlug, lastmod, translationKey }) => {
     const loc = toAbsoluteUrl(origin, getNoteHref({ publicSlug }));
-    const lastmod = metadata.updatedAt || metadata.date;
-    const translationMap = metadata.translationKey
-      ? rootIndex.translations?.[metadata.translationKey]
+    const translationMap = translationKey
+      ? rootIndex.translations?.[translationKey]
       : undefined;
 
     const alternateLines: string[] = [];

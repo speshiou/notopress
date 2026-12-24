@@ -25,7 +25,10 @@ function setup() {
   vi.mocked(exists).mockResolvedValue(true);
   const instructions = { plan: createOperationPlan({ kind: 'notopress-vault-instructions', operations: [], serializeOperation: (operation) => operation }), apply: vi.fn(async () => undefined) };
   vi.mocked(prepareVaultInstructions).mockResolvedValue(instructions);
+  const site = { siteId: 'example-site', vaultPath: 'vault', bucketName: 'example-bucket' };
   const build = {
+    resolvedSite: site,
+    siteManifest: undefined,
     allIndices: new Map<string, VaultDirectoryIndex>(), contentSnapshot: { documents: [] },
     vaultRootIndex: { version: 1, pages: [], directories: [], publicFiles: [] },
     renderedContent: { artifacts: [], pageMetadataBySlug: new Map() }, generatedArtifacts: [], sourceArtifacts: [],
@@ -42,7 +45,6 @@ function setup() {
   vi.mocked(buildSite).mockResolvedValue(build);
   vi.mocked(prepareNativeSite).mockResolvedValue(storage);
   vi.mocked(createConfiguredPlatformAdapters).mockReturnValue([adapter]);
-  const site = { siteId: 'example-site', vaultPath: 'vault', bucketName: 'example-bucket' };
   const command: PublishCommand = { kind: 'publish', publisherId: publisher.id, targetSlugs: ['guides/article'], siteId: site.siteId, dryRun: true, verbose: false, force: false, deleteRemoteFiles: false };
   const nativeSitePlan = createNativeSitePlan({ contentSnapshot: build.contentSnapshot, rootIndex: build.vaultRootIndex, renderedArtifacts: [], deleteRemoteFiles: false });
   const reviewed = createPublicationPlan({ nativeSitePlan, nativeStoragePlan: storagePlan, publications: [publisher], localPlans: [{ id: 'notopress-vault-instructions', plan: instructions.plan }] });
