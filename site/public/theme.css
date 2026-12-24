@@ -10,7 +10,21 @@
   outline-offset: 2px;
 }
 
-/* Editorial prose polish */
+/* Site-wide crisp NotoPress brand mark in the sticky header */
+header .navbar-start > a[href="/"]::before {
+  content: "";
+  display: inline-block;
+  inline-size: 1.7rem;
+  block-size: 1.7rem;
+  border-radius: 0.42rem;
+  background: url("/media/favicon.svg") center / contain no-repeat;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Editorial Prose Polish (subpages & shared content)
+   ========================================================================== */
+
 .prose {
   --tw-prose-code: var(--color-base-content);
 }
@@ -55,7 +69,17 @@
   margin-bottom: 0;
 }
 
-/* Hook cards (sidebar + collection top) */
+/* Refined container framing for interactive widgets (keep static widgets unboxed) */
+.prose figure.np-widget:not(.np-widget-static) {
+  background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+  border-color: var(--color-base-300);
+  padding: 1.25rem;
+}
+
+/* ==========================================================================
+   Hook Cards (Subpage Sidebar + Collection Top)
+   ========================================================================== */
+
 .np-hook-card {
   border: 1px solid var(--color-base-300);
   border-radius: var(--radius-box, 0.75rem);
@@ -132,11 +156,493 @@
   background: var(--color-base-200);
 }
 
-/* Refined container framing for interactive widgets */
-.prose figure.np-widget {
-  background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+/* ==========================================================================
+   Homepage Landing Transformation (Scoped strictly to / via :has())
+   Subpages keep the crisp publication + TOC layout automatically.
+   ========================================================================== */
+
+main:has([data-home-landing]) {
+  padding-block: 1.75rem 3.5rem;
+}
+
+main:has([data-home-landing]) > div {
+  display: block;
+  max-inline-size: none;
+}
+
+main:has([data-home-landing]) > div > aside,
+main:has([data-home-landing]) > div > .min-w-0 > header {
+  display: none;
+}
+
+/* --- Hero Section --- */
+.np-hero {
+  position: relative;
+  overflow: clip;
+  border-radius: 1.35rem;
+  border: 1px solid var(--color-base-300);
+  padding: clamp(1.5rem, 3.6vw, 3rem);
+  margin-block-end: 4rem;
+  background:
+    radial-gradient(85% 90% at 8% 0%, color-mix(in oklab, var(--color-primary) 16%, transparent), transparent 62%),
+    radial-gradient(65% 80% at 94% 92%, color-mix(in oklab, var(--color-secondary, var(--color-accent)) 12%, transparent), transparent 58%),
+    radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--color-base-content) 8%, transparent) 1px, transparent 0),
+    color-mix(in oklab, var(--color-base-200) 40%, var(--color-base-100));
+  background-size: auto, auto, 24px 24px, auto;
+}
+
+.np-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(1.75rem, 3.5vw, 3rem);
+  align-items: center;
+}
+
+@media (min-width: 960px) {
+  .np-hero-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  }
+}
+
+.np-hero-copy {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+.np-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  inline-size: fit-content;
+  padding: 0.34rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 35%, var(--color-base-300));
+  background: color-mix(in oklab, var(--color-base-100) 85%, transparent);
+  font-family: var(--np-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--color-base-content) 85%, transparent);
+}
+
+.np-hero-dot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-primary) 22%, transparent);
+}
+
+.np-hero-title {
+  margin: 0;
+  font-size: clamp(2.25rem, 4.5vw, 3.55rem);
+  font-weight: 800;
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+  color: var(--color-base-content);
+}
+
+.np-hero-accent {
+  color: var(--color-primary);
+}
+
+.np-hero-lead {
+  margin: 0;
+  max-inline-size: 56ch;
+  font-size: clamp(1rem, 1.35vw, 1.125rem);
+  line-height: 1.65;
+  color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
+}
+
+.np-hero-actions,
+.np-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+  padding-block-start: 0.25rem;
+}
+
+.np-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-block-size: 2.75rem;
+  padding: 0.55rem 1.15rem;
+  border-radius: 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.np-btn:hover {
+  transform: translateY(-1px);
+}
+
+.np-btn-primary {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  box-shadow: 0 8px 20px -10px color-mix(in oklab, var(--color-primary) 75%, transparent);
+}
+
+.np-btn-primary:hover {
+  background: color-mix(in oklab, var(--color-primary) 88%, var(--color-base-content));
+}
+
+.np-btn-secondary {
+  background: var(--color-base-100);
+  color: var(--color-base-content);
   border-color: var(--color-base-300);
-  padding: 1.15rem;
+}
+
+.np-btn-secondary:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.np-btn-ghost {
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 82%, transparent);
+  padding-inline: 0.7rem;
+}
+
+.np-btn-ghost:hover {
+  color: var(--color-primary);
+  background: color-mix(in oklab, var(--color-base-200) 65%, transparent);
+}
+
+.np-btn code {
+  font-family: var(--np-mono);
+  font-size: 0.88em;
+}
+
+.np-hero-note {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+}
+
+.np-hero-note code {
+  font-family: var(--np-mono);
+  font-size: 0.92em;
+  padding: 0.08rem 0.35rem;
+  border-radius: 0.3rem;
+  background: color-mix(in oklab, var(--color-base-200) 90%, transparent);
+  border: 1px solid var(--color-base-300);
+}
+
+/* --- Hero Right Visual Stage Card --- */
+.np-hero-stage {
+  border-radius: 1rem;
+  border: 1px solid var(--color-base-300);
+  background: var(--color-base-100);
+  box-shadow: 0 22px 46px -26px color-mix(in oklab, var(--color-base-content) 32%, transparent);
+  overflow: clip;
+}
+
+.np-stage-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--color-base-300);
+  background: color-mix(in oklab, var(--color-base-200) 70%, var(--color-base-100));
+}
+
+.np-stage-lights {
+  display: inline-flex;
+  gap: 0.36rem;
+}
+
+.np-stage-lights i {
+  display: block;
+  inline-size: 0.56rem;
+  block-size: 0.56rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-base-content) 24%, transparent);
+}
+
+.np-stage-path {
+  font-family: var(--np-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+}
+
+.np-stage-pill {
+  font-family: var(--np-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  color: var(--color-primary);
+  background: color-mix(in oklab, var(--color-primary) 12%, transparent);
+}
+
+.np-stage-body {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.05rem;
+}
+
+.np-stage-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--color-base-300);
+  background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+}
+
+.np-stage-logo {
+  display: block;
+  inline-size: 2.35rem;
+  block-size: 2.35rem;
+  border-radius: 0.55rem;
+  flex-shrink: 0;
+}
+
+.np-stage-brand > div {
+  display: grid;
+  line-height: 1.3;
+}
+
+.np-stage-brand strong {
+  font-size: 0.92rem;
+  color: var(--color-base-content);
+}
+
+.np-stage-brand span {
+  font-size: 0.74rem;
+  color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+}
+
+.np-stage-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.42rem;
+}
+
+.np-stage-tree li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  padding: 0.46rem 0.7rem;
+  border-radius: 0.55rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 75%, transparent);
+  background: color-mix(in oklab, var(--color-base-200) 28%, var(--color-base-100));
+  font-size: 0.78rem;
+}
+
+.np-stage-tree code {
+  font-family: var(--np-mono);
+  font-weight: 600;
+  color: var(--color-base-content);
+}
+
+.np-stage-tree span {
+  font-size: 0.74rem;
+  color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+}
+
+.np-stage-tree em {
+  font-style: normal;
+  font-family: var(--np-mono);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.np-stage-cli {
+  display: grid;
+  gap: 0.32rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.7rem;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 30%, var(--color-base-300));
+  background: color-mix(in oklab, var(--color-base-200) 75%, var(--color-base-100));
+  font-family: var(--np-mono);
+  font-size: 0.76rem;
+}
+
+.np-cli-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  overflow-x: auto;
+}
+
+.np-cli-prompt {
+  color: var(--color-primary);
+  font-weight: 800;
+}
+
+.np-cli-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+}
+
+.np-cli-ok {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+/* --- Hero Bottom Proof Ribbon --- */
+.np-hero-proof {
+  margin: 2rem 0 0;
+  padding-block-start: 1.4rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 85%, transparent);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem 1.5rem;
+}
+
+.np-hero-proof dt {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-primary);
+  margin-block-end: 0.25rem;
+}
+
+.np-hero-proof dd {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: color-mix(in oklab, var(--color-base-content) 76%, transparent);
+}
+
+.np-hero-proof code {
+  font-family: var(--np-mono);
+  font-size: 0.88em;
+}
+
+/* --- Landing Page Section Rhythm Inside Article --- */
+main:has([data-home-landing]) article.prose {
+  max-inline-size: none;
+}
+
+main:has([data-home-landing]) article.prose > h2 {
+  margin-block: 4.25rem 0.65rem;
+  padding-block-start: 2.25rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 75%, transparent);
+  font-size: clamp(1.55rem, 2.7vw, 2.15rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+}
+
+main:has([data-home-landing]) article.prose > h2:first-child {
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border-top: 0;
+}
+
+main:has([data-home-landing]) article.prose > h2 + p {
+  margin-block: 0 1.65rem;
+  max-inline-size: 68ch;
+  font-size: 1.02rem;
+  line-height: 1.65;
+  color: color-mix(in oklab, var(--color-base-content) 76%, transparent);
+}
+
+/* Showcase framing for Sharp-compiled responsive WebP figure on homepage */
+main:has([data-home-landing]) article.prose figure.image-figure {
+  margin-block: 1.75rem 2rem;
+  padding: 0.75rem;
+  border-radius: 1.15rem;
+  border: 1px solid var(--color-base-300);
+  background: color-mix(in oklab, var(--color-base-200) 48%, var(--color-base-100));
+  box-shadow: 0 20px 44px -28px color-mix(in oklab, var(--color-base-content) 30%, transparent);
+}
+
+main:has([data-home-landing]) article.prose figure.image-figure img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin: 0;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 70%, transparent);
+}
+
+main:has([data-home-landing]) article.prose figure.image-figure figcaption {
+  margin-block-start: 0.85rem;
+  padding-inline: 0.4rem;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--color-base-content) 74%, transparent);
+}
+
+/* --- Closing CTA Band --- */
+.np-cta-band {
+  margin-block-start: 4.5rem;
+  border-radius: 1.35rem;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 35%, var(--color-base-300));
+  padding: clamp(1.75rem, 4vw, 3.25rem);
+  background:
+    radial-gradient(90% 100% at 100% 0%, color-mix(in oklab, var(--color-primary) 16%, transparent), transparent 64%),
+    color-mix(in oklab, var(--color-base-200) 52%, var(--color-base-100));
+}
+
+.np-cta-inner {
+  display: grid;
+  gap: 1rem;
+  max-inline-size: 64ch;
+}
+
+.np-cta-kicker {
+  margin: 0;
+  font-family: var(--np-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.np-cta-title {
+  margin: 0;
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--color-base-content);
+}
+
+.np-cta-copy {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
+}
+
+.np-cta-copy code {
+  font-family: var(--np-mono);
+  font-size: 0.88em;
+  padding: 0.08rem 0.35rem;
+  border-radius: 0.3rem;
+  background: var(--color-base-100);
+  border: 1px solid var(--color-base-300);
 }
 
 @media (prefers-reduced-motion: reduce) {

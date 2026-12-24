@@ -1,0 +1,142 @@
+.np-bento-wrap {
+  container: bento / inline-size;
+}
+
+.np-bento-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@container bento (inline-size >= 680px) {
+  .np-bento-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.1rem;
+  }
+
+  .np-bento-span-7 {
+    grid-column: span 7;
+  }
+
+  .np-bento-span-6 {
+    grid-column: span 6;
+  }
+
+  .np-bento-span-5 {
+    grid-column: span 5;
+  }
+
+  .np-bento-span-4 {
+    grid-column: span 4;
+  }
+}
+
+.np-bento-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 0.7rem;
+  padding: 1.35rem 1.45rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-base-300);
+  background: color-mix(in oklab, var(--color-base-100) 86%, var(--color-base-200));
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.np-bento-featured {
+  background:
+    radial-gradient(120% 100% at 0% 0%, color-mix(in oklab, var(--color-primary) 13%, transparent), transparent 62%),
+    color-mix(in oklab, var(--color-base-100) 88%, var(--color-base-200));
+  border-color: color-mix(in oklab, var(--color-primary) 34%, var(--color-base-300));
+}
+
+.np-bento-card:has(a.np-card-link:hover) {
+  border-color: color-mix(in oklab, var(--color-primary) 72%, var(--color-base-300));
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -14px color-mix(in oklab, var(--color-base-content) 24%, transparent);
+}
+
+.np-bento-card:has(a.np-card-link:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.np-bento-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.np-bento-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.np-bento-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 35%, var(--color-base-300));
+  background: color-mix(in oklab, var(--color-primary) 9%, var(--color-base-100));
+  color: var(--color-base-content);
+}
+
+.np-bento-card h3 {
+  margin: 0 !important;
+  font-size: 1.15rem !important;
+  line-height: 1.3 !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.015em;
+}
+
+.np-bento-card a.np-card-link {
+  color: var(--color-base-content);
+  text-decoration: none;
+}
+
+.np-bento-card a.np-card-link:focus-visible {
+  outline: none;
+}
+
+.np-bento-card a.np-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.np-bento-card p {
+  margin: 0 !important;
+  font-size: 0.9rem !important;
+  line-height: 1.6 !important;
+  color: color-mix(in oklab, var(--color-base-content) 76%, transparent);
+}
+
+.np-bento-foot {
+  padding-top: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.np-bento-card:has(a.np-card-link:hover) .np-bento-foot {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .np-bento-card {
+    transition: none;
+  }
+
+  .np-bento-card:has(a.np-card-link:hover) {
+    transform: none;
+  }
+}

@@ -53,6 +53,20 @@
       "order": 10
     },
     {
+      "id": "home-hero",
+      "slot": "article-before",
+      "file": "_hooks/home-hero.html",
+      "match": { "paths": ["/"] },
+      "order": 10
+    },
+    {
+      "id": "home-cta",
+      "slot": "article-after",
+      "file": "_hooks/home-cta.html",
+      "match": { "paths": ["/"] },
+      "order": 10
+    },
+    {
       "id": "sidebar-quickstart",
       "slot": "article-sidebar",
       "file": "_hooks/sidebar-quickstart.html",

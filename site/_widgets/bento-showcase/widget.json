@@ -1,0 +1,11 @@
+{
+  "name": "bento-showcase",
+  "version": "1.0.0",
+  "title": "NotoPress Capabilities Bento Grid",
+  "description": "Asymmetric zero-JS SSR bento showcase demonstrating CSS Grid, container queries, and stretched accessible card links.",
+  "render": "render.html",
+  "style": "style.css",
+  "props": {
+    "eyebrow": { "type": "string", "default": "Core Capabilities" }
+  }
+}
